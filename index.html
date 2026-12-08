@@ -598,34 +598,6 @@
   </aside>
 </section>
 
-<!-- Rediseño: estas tarjetas y las de "Riesgo agregado por área" quedan ocultas en esta vuelta;
-     se siguen calculando para comparar números y se quitan cuando el diseño nuevo quede aprobado. -->
-<section class="kpi-bar" style="display:none;">
-  <div class="kpi-card kpi-violet">
-    <div class="kpi-num" id="kpiTotal">0</div>
-    <div class="kpi-lbl">Total Tickets (Todos los estados)</div>
-  </div>
-  <div class="kpi-card kpi-amber" id="kpiAnalistasCard" style="cursor:pointer;" title="Clic para ver a todos los analistas en riesgo (no solo el Top 10)">
-    <div class="kpi-num" id="kpiAnalistas">0</div>
-    <div class="kpi-lbl">Analistas en Riesgo</div>
-  </div>
-  <div class="kpi-card kpi-coral">
-    <div class="kpi-num" id="kpiPqr">0</div>
-    <div class="kpi-lbl">Derechos de Petición (PQR CO)</div>
-  </div>
-  <div class="kpi-card kpi-red">
-    <div class="kpi-num" id="kpiAreas">0</div>
-    <div class="kpi-lbl">Áreas en Alerta</div>
-  </div>
-</section>
-
-<section style="display:none;">
-  <div class="section-title"><h2>Riesgo Agregado por Área</h2><span class="count-chip" id="areaCount">0 áreas</span></div>
-  <div class="section-hint">Haz clic en una tarjeta para ver los colaboradores de esa área en el ranking. Vuelve a hacer clic para quitar el filtro.</div>
-  <div class="area-grid" id="areaGrid"></div>
-  <div id="areaDrilldown"></div>
-</section>
-
 <section>
   <div class="section-title"><h2 id="rankingTitle">Ranking de Colaboradores (Top 10)</h2><span class="count-chip" id="analystCount">0 colaboradores</span><button class="small ghost" id="btnClearAreaFilter" style="display:none;">✕ Ver todas las áreas</button><button class="da-toggle" id="btnSoloRiesgo" aria-pressed="false" style="margin-left:auto;">Solo en riesgo</button></div>
   <div class="section-hint" id="rankingHint">Ordenado por volumen de quejas en el periodo. Rojo = más de 5 quejas por semana.</div>
@@ -1101,58 +1073,6 @@ function groupBy(list, keys){
 // RENDER: AREA GAUGES
 // ---------------------------------------------------------------
 let expandedAreaKey = null;
-
-function renderAreas(){
-  const filtered = applyFilters(TICKETS);
-  const groups = groupBy(filtered, ["marca","area"]);
-  const grid = document.getElementById("areaGrid");
-  grid.innerHTML = "";
-  const sorted = [...groups.entries()].sort((a,b)=> b[1].length - a[1].length);
-  for(const [key, tickets] of sorted){
-    const [marca, area] = key.split("|");
-    const n = tickets.length;
-    const zone = areaZone(n, marca, area);
-    const umbral = umbralArea(marca, area);
-    const scaleMax = umbral === null ? Math.max(n, 5) * 1.25 : umbral * 1.6;
-    const pct = Math.min(n/scaleMax, 1);
-    const r = 34, circ = 2*Math.PI*r;
-    const dash = circ * pct;
-    const tickMeta = umbral === null ? -1 : circ * (umbral/scaleMax);
-    const gerente = getGerente(marca, area);
-    const isOpen = expandedAreaKey === key;
-    grid.insertAdjacentHTML("beforeend", `
-      <div class="area-card zone-${zone}" data-areakey="${encodeURIComponent(key)}" style="cursor:pointer;${isOpen ? 'outline:2px solid var(--violet);' : ''}">
-        <div class="gauge-wrap">
-          <svg width="78" height="78" viewBox="0 0 78 78">
-            <circle cx="39" cy="39" r="${r}" fill="none" stroke="var(--surface-2)" stroke-width="7"/>
-            <circle cx="39" cy="39" r="${r}" fill="none" stroke="${ZONE_COLOR[zone]}" stroke-width="7"
-              stroke-dasharray="${dash} ${circ}" stroke-linecap="round"/>
-            ${tickMeta >= 0 ? `<circle cx="39" cy="39" r="${r}" fill="none" stroke="rgba(26,16,51,.55)" stroke-width="3"
-              stroke-dasharray="1.5 ${circ-1.5}" stroke-dashoffset="${-tickMeta}"/>` : ""}
-          </svg>
-          <div class="gauge-num"><span class="n">${n}</span><span class="lbl">tickets</span></div>
-        </div>
-        <div class="meta">
-          <div class="marca-label">${marca}</div>
-          <div class="area-name">${area}</div>
-          <div class="gerente-name">${gerente}</div>
-          <div class="status-word" style="color:${ZONE_COLOR[zone]}">${ZONE_LABEL_AREA[zone]}</div>
-          <div style="font-size:11px;color:var(--text-dim);margin-top:2px;">${umbral === null ? "Sin meta por bajo volumen" : "Meta del periodo: " + umbral + " o menos"}</div>
-          ${zone==="red" ? `<div><span class="risk-badge">🚨 Requiere Revisión Operativa</span></div>` : ""}
-          ${zone==="red" ? `<button class="small primary" data-tpl="area" data-key="${encodeURIComponent(key)}" style="margin-top:8px;">🚨 Notificar a ${gerente.split(" — ")[0]}</button>` : ""}
-        </div>
-      </div>
-    `);
-  }
-  document.getElementById("areaCount").textContent = `${sorted.length} área(s)`;
-  renderAreaDrilldown();
-}
-
-// El clic en una tarjeta ya no abre un panel de NIDs: filtra el ranking de colaboradores.
-function renderAreaDrilldown(){
-  const box = document.getElementById("areaDrilldown");
-  if(box) box.innerHTML = "";
-}
 
 // ---------------------------------------------------------------
 // RENDER: ANALYST TABLE
@@ -1735,29 +1655,11 @@ function downloadCsvTemplate(){
 // ---------------------------------------------------------------
 // RENDER: KPIs GLOBALES
 // ---------------------------------------------------------------
-function renderKPIs(){
-  const filtered = applyFilters(TICKETS);
-  const analystGroups = groupBy(filtered.filter(esAnalistaDeRanking), ["colaborador","marca","area"]);
-  const areaGroups = groupBy(filtered, ["marca","area"]);
-
-  const totalTickets = filtered.length;
-  const analistasEnRiesgo = [...analystGroups.values()].filter(t=> analystZone(t.length) === "red").length;
-  const pqrCo = filtered.filter(t=> t.marca === "Habi Colombia" && t.esDerechoPeticion).length;
-  const areasEnAlerta = [...areaGroups.entries()].filter(([k, t])=> { const [m, a] = k.split("|"); return areaZone(t.length, m, a) === "red"; }).length;
-
-  document.getElementById("kpiTotal").textContent = totalTickets;
-  document.getElementById("kpiAnalistas").textContent = analistasEnRiesgo;
-  document.getElementById("kpiPqr").textContent = pqrCo;
-  document.getElementById("kpiAreas").textContent = areasEnAlerta;
-}
-
 // ---------------------------------------------------------------
 // EVENTS
 // ---------------------------------------------------------------
 function renderAll(){
   actualizarRangoTxt();
-  renderKPIs();
-  renderAreas();
   renderAnalysts();
   renderPorAsignar();
   renderPqr();
@@ -1863,7 +1765,6 @@ document.body.addEventListener("click", e=>{
 
   if(e.target.id === "btnClearAreaFilter"){
     expandedAreaKey = null;
-    renderAreas();
     renderAnalysts();
     return;
   }
@@ -1965,7 +1866,6 @@ document.body.addEventListener("click", e=>{
     const key = decodeURIComponent(areaCard.dataset.areakey);
     expandedAreaKey = (expandedAreaKey === key) ? null : key;
     expandedCollabKey = null;
-    renderAreas();
     renderAnalysts();
     document.getElementById("rankingTitle").scrollIntoView({behavior:"smooth", block:"start"});
     return;
@@ -2026,13 +1926,6 @@ async function enviarNotificacionChat(texto){
   if(!response.ok) throw new Error("Respuesta HTTP " + response.status);
   return response;
 }
-
-document.getElementById("kpiAnalistasCard").addEventListener("click", ()=>{
-  verSoloEnRiesgo = !verSoloEnRiesgo;
-  document.getElementById("kpiAnalistasCard").style.outline = verSoloEnRiesgo ? "2px solid var(--amber)" : "none";
-  renderAnalysts();
-  document.getElementById("rankingTitle").scrollIntoView({behavior:"smooth", block:"center"});
-});
 
 document.getElementById("btnTestChat").addEventListener("click", async ()=>{
   const btn = document.getElementById("btnTestChat");
