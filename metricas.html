@@ -1,230 +1,1980 @@
-// ============================================================
-// CONFIGURACIÓN
-// Los valores sensibles (SPREADSHEET_ID, CHAT_WEBHOOK_URL) NO se escriben aquí.
-// Se guardan como "Propiedades del proyecto" dentro de Apps Script (Configuración
-// del proyecto → Propiedades del script), así nunca aparecen en el código ni en Git/GitHub,
-// aunque el repositorio sea público.
-// ============================================================
-var SPREADSHEET_ID = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
-var CHAT_WEBHOOK_URL = PropertiesService.getScriptProperties().getProperty('CHAT_WEBHOOK_URL');
-var BIGQUERY_PROJECT_ID = "papyrus-master"; // no es sensible, puede quedar en el código
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Métricas — Tablero de Riesgo Habi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --violet: #5928E5;
+    --violet-dark: #3A1A9E;
+    --green: #00C29C;
+    --aqua: #66F7DB;
+    --text-dark: #1A1033;
+    --gray-muted: #6B6B7A;
+    --bg-light: #FAFAFF;
+  }
 
-// Fecha desde la que se traen quejas de BigQuery. Antes la consulta filtraba
-// solo el año 2026, lo que habría dejado el tablero en cero el 1 de enero de 2027.
-// Ahora trae todo desde esta fecha en adelante, sin depender del año en curso.
-var FECHA_INICIO_HISTORICO = '2026-01-01';
+  * { box-sizing: border-box; }
 
+  body {
+    margin: 0;
+    font-family: "Montserrat", -apple-system, "Segoe UI", Arial, sans-serif;
+    background: var(--bg-light);
+    color: var(--text-dark);
+  }
+
+  header {
+    background: var(--violet);
+    color: white;
+    padding: 24px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  header h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+  }
+
+  header .subtitle {
+    font-size: 13px;
+    opacity: 0.85;
+    margin-top: 4px;
+  }
+
+  header a {
+    color: var(--aqua);
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  header a:hover { text-decoration: underline; }
+
+  main {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 28px 20px 60px;
+  }
+
+  .estado {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--gray-muted);
+    font-size: 15px;
+  }
+
+  .estado.error { color: #C0392B; }
+
+  .card {
+    background: white;
+    border: 1px solid #E5E0F5;
+    border-radius: 14px;
+    padding: 22px 24px;
+    margin-bottom: 24px;
+    box-shadow: 0 3px 10px rgba(61, 3, 153, 0.06);
+  }
+
+  .card h2 {
+    margin: 0 0 4px;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--text-dark);
+  }
+
+  .card .card-sub {
+    font-size: 13px;
+    color: var(--gray-muted);
+    margin-bottom: 16px;
+  }
+
+  .filtros {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+
+  .filtros button {
+    border: 1px solid #E5E0F5;
+    background: white;
+    color: var(--text-dark);
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .filtros button.activo {
+    background: var(--violet);
+    color: white;
+    border-color: var(--violet);
+  }
+
+  .chart-wrap {
+    width: 100%;
+  }
+
+  .chart-legend {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    font-size: 12px;
+  }
+
+  .chart-legend .item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .chart-legend .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  .sin-datos {
+    text-align: center;
+    color: var(--gray-muted);
+    font-size: 13px;
+    padding: 40px 0;
+  }
+
+  .top-analistas {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+  }
+
+  .top-analistas .grupo h3 {
+    font-size: 14px;
+    font-weight: 700;
+    margin: 0 0 10px;
+    color: var(--violet-dark);
+  }
+
+  .top-analistas ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .top-analistas li {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    padding: 6px 0;
+    border-bottom: 1px solid #F0EDFB;
+    color: var(--text-dark);
+  }
+
+  .top-analistas li .cantidad {
+    font-weight: 700;
+    color: var(--green);
+  }
+
+  .fecha-corte {
+    font-size: 12px;
+    color: var(--gray-muted);
+    text-align: right;
+    margin-top: 24px;
+  }
+
+  /* Comparación Colombia vs México */
+  .comparacion-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+
+  .comparacion-stat {
+    text-align: center;
+    padding: 20px;
+    border-radius: 12px;
+    background: #FAFAFF;
+    border: 1px solid #E5E0F5;
+  }
+
+  .comparacion-stat .pais-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--violet-dark);
+    margin-bottom: 8px;
+  }
+
+  .comparacion-stat .numero {
+    font-size: 42px;
+    font-weight: 700;
+    line-height: 1;
+    font-family: inherit;
+  }
+
+  .comparacion-stat .etiqueta {
+    font-size: 12px;
+    color: var(--gray-muted);
+    margin-top: 6px;
+  }
+
+  .comparacion-bar-wrap {
+    margin-top: 18px;
+    height: 10px;
+    background: #F0EDFB;
+    border-radius: 6px;
+    overflow: hidden;
+    display: flex;
+  }
+
+  .comparacion-bar-wrap .segmento {
+    height: 100%;
+    transition: width 0.3s ease;
+  }
+
+  /* Botón de exportar CSV */
+  .btn-exportar {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--violet);
+    color: white;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .btn-exportar:hover { background: var(--violet-dark); }
+
+  /* Top categorías */
+  .categorias-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .categoria-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .categoria-row .nombre {
+    font-size: 13px;
+    width: 220px;
+    flex-shrink: 0;
+    color: var(--text-dark);
+  }
+
+  .categoria-row .barra-wrap {
+    flex: 1;
+    height: 18px;
+    background: #F0EDFB;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .categoria-row .barra {
+    height: 100%;
+    background: var(--green);
+    border-radius: 4px;
+  }
+
+  .categoria-row .cantidad {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--violet-dark);
+    width: 30px;
+    text-align: right;
+  }
+
+  /* Comparación mensual */
+  .mes-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0;
+    border-bottom: 1px solid #F0EDFB;
+  }
+  .mes-row:last-child { border-bottom: none; }
+
+  .mes-row .area-nombre {
+    font-size: 13px;
+    color: var(--text-dark);
+    font-weight: 600;
+  }
+
+  .mes-row .valores {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+  }
+
+  .mes-row .valores .actual {
+    font-weight: 700;
+    font-size: 16px;
+  }
+
+  .mes-row .delta {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 20px;
+  }
+  .mes-row .delta.baja { background: #E3F9F1; color: #00805F; }
+  .mes-row .delta.sube { background: #FDECEC; color: #C0392B; }
+  .mes-row .delta.igual { background: #F0EDFB; color: var(--gray-muted); }
+
+  /* Bloques del tablero */
+  .bloque-titulo { margin: 34px 0 14px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .bloque-titulo.primero { margin-top: 0; }
+  .bloque-titulo .num { background: var(--violet); color: white; border-radius: 50%; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; flex-shrink: 0; align-self: center; }
+  .bloque-titulo h2 { margin: 0; font-size: 20px; color: var(--text-dark); }
+  .bloque-titulo .desc { font-size: 13px; color: var(--gray-muted); }
+  .mini-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .mini-card { background: #FAFAFF; border: 1px solid #E5E0F5; border-radius: 12px; padding: 14px 16px 8px; }
+  .mini-card .t { font-size: 13px; font-weight: 700; color: var(--violet-dark); }
+  .mini-card .s { font-size: 11px; color: var(--gray-muted); margin-bottom: 6px; }
+
+  /* Metas por área (semáforo binario verde/rojo) */
+  .metas-grupo { margin-bottom: 18px; }
+  .metas-grupo h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--gray-muted); margin: 0 0 10px; }
+  .metas-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+  .meta-card { background: #FAFAFF; border: 1px solid #E5E0F5; border-left: 5px solid #999; border-radius: 12px; padding: 16px; }
+  .meta-card.verde { border-left-color: #00A884; }
+  .meta-card.rojo { border-left-color: #D64545; }
+  .meta-card .nombre-area { font-size: 13px; font-weight: 700; color: var(--violet-dark); margin-bottom: 8px; }
+  .meta-card .fila { display: flex; align-items: baseline; gap: 8px; }
+  .meta-card .valor { font-size: 32px; font-weight: 700; font-family: inherit; line-height: 1; }
+  .meta-card .vs { font-size: 13px; color: var(--gray-muted); }
+  .meta-card .estado-pill { display: inline-block; margin: 10px 0 8px; font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 20px; }
+  .meta-card.verde .estado-pill { background: #E3F9F1; color: #00805F; }
+  .meta-card.rojo .estado-pill { background: #FDECEC; color: #C0392B; }
+  .meta-card .detalle { font-size: 11px; color: var(--gray-muted); line-height: 1.5; }
+  .metas-nota { font-size: 11px; color: var(--gray-muted); margin-top: 6px; line-height: 1.5; }
+
+  /* Avance vs. línea base */
+  .avance-paises { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 16px; }
+  .avance-pais { background: #FAFAFF; border: 1px solid #E5E0F5; border-radius: 12px; padding: 16px; text-align: center; }
+  .avance-pais .pais { font-size: 13px; font-weight: 700; color: var(--violet-dark); }
+  .avance-pais .pct { font-size: 34px; font-weight: 700; font-family: inherit; margin: 6px 0 2px; }
+  .avance-pais .det { font-size: 11px; color: var(--gray-muted); }
+  .verde-txt { color: #00805F; }
+  .rojo-txt { color: #C0392B; }
+  .fila-avance { display: grid; grid-template-columns: 200px 1fr 70px; align-items: center; gap: 12px; padding: 7px 0; border-bottom: 1px solid #F0EDFB; font-size: 13px; }
+  .fila-avance:last-child { border-bottom: none; }
+  .barra-avance { position: relative; height: 12px; background: #F0EDFB; border-radius: 6px; }
+  .barra-avance .base { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text-dark); }
+  .barra-avance .real { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 6px; }
+  .fila-avance .num { text-align: right; font-weight: 700; }
+
+  /* Matriz categoría × área */
+  .tabla-scroll { overflow-x: auto; }
+  .matriz { border-collapse: collapse; width: 100%; font-size: 12px; min-width: 760px; }
+  .matriz th { text-align: center; font-weight: 700; color: var(--violet-dark); padding: 8px 6px; border-bottom: 2px solid #E5E0F5; }
+  .matriz th:first-child { text-align: left; }
+  .matriz td { text-align: center; padding: 7px 6px; border-bottom: 1px solid #F0EDFB; }
+  .matriz td:first-child { text-align: left; color: var(--text-dark); }
+  .matriz .n { font-weight: 700; font-size: 13px; }
+  .matriz .d { font-size: 10px; }
+  .matriz tr.total td { font-weight: 700; border-top: 2px solid #E5E0F5; }
+
+  /* Tablas simples */
+  .tabla { border-collapse: collapse; width: 100%; font-size: 13px; }
+  .tabla th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--gray-muted); padding: 6px 8px; border-bottom: 2px solid #E5E0F5; }
+  .tabla td { padding: 8px; border-bottom: 1px solid #F0EDFB; vertical-align: middle; }
+  .tabla td.num, .tabla th.num { text-align: right; }
+  .kpi-mini-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpi-mini { background: #FAFAFF; border: 1px solid #E5E0F5; border-radius: 12px; padding: 12px 14px; }
+  .kpi-mini .t { font-size: 12px; font-weight: 700; color: var(--violet-dark); }
+  .kpi-mini .v { font-size: 26px; font-weight: 700; font-family: inherit; margin: 4px 0; }
+  .kpi-mini .s { font-size: 11px; color: var(--gray-muted); }
+  .subtitulo-tabla { font-size: 13px; font-weight: 700; color: var(--violet-dark); margin: 6px 0 8px; }
+  .tabla-alta { max-height: 460px; overflow: auto; border: 1px solid #F0EDFB; border-radius: 8px; }
+  .tabla-alta thead th { position: sticky; top: 0; background: white; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .chip { border: 1px solid #E5E0F5; background: white; border-radius: 20px; padding: 5px 12px; font-size: 12px; cursor: pointer; font-family: inherit; }
+  .chip.activo { background: var(--violet); color: white; border-color: var(--violet); }
+  .btn-sec { background: white; color: var(--violet); border: 1px solid var(--violet); border-radius: 8px; padding: 7px 14px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; }
+
+  /* Resumen KPI con sparkline */
+  .kpi-resumen-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+  }
+
+  .kpi-resumen-card {
+    background: #FAFAFF;
+    border: 1px solid #E5E0F5;
+    border-radius: 12px;
+    padding: 18px;
+  }
+
+  .kpi-resumen-card .nombre-area {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--violet-dark);
+    margin-bottom: 10px;
+  }
+
+  .kpi-resumen-card .fila-numero {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 4px;
+  }
+
+  .kpi-resumen-card .numero-grande {
+    font-size: 34px;
+    font-weight: 700;
+    font-family: inherit;
+    line-height: 1;
+  }
+
+  .kpi-resumen-card .etiqueta-numero {
+    font-size: 11px;
+    color: var(--gray-muted);
+    margin-bottom: 12px;
+  }
+
+  .kpi-resumen-card .sparkline-wrap {
+    margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>📊 Métricas — Tablero de Riesgo</h1>
+    <div class="subtitle">Habi Colombia &amp; Tuhabi México</div>
+  </div>
+  <a href="./index.html">← Volver al tablero</a>
+</header>
+
+<main>
+  <div id="estado" class="estado">Cargando histórico…</div>
+  <div id="contenido" style="display:none;">
+
+    <div class="bloque-titulo primero"><span class="num">1</span><h2>¿Cumplimos la meta?</h2><span class="desc">Última semana completa y últimas 4 semanas contra la línea base</span></div>
+
+    <div class="card">
+      <h2>Metas por área</h2>
+      <div class="card-sub" id="subMetas">Última semana completa vs. meta del trimestre</div>
+      <div id="metasPorArea"></div>
+      <div class="metas-nota">
+        Alcance: solo áreas Trámites Sellers, Trámites Buyers y Trámites Inmobiliaria (Property, Entregas y Postventa, Captación, Publicación y demás gestiones quedan fuera).
+        <span id="notaMetas"></span>
+        México Sellers se evalúa sobre las últimas 4 semanas; México Buyers e Inmobiliaria no llevan meta por su bajo volumen.
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Avance vs. línea base</h2>
+      <div class="card-sub" id="subAvance">Últimas 4 semanas completas vs. línea base de cada área</div>
+      <div id="avanceBase"></div>
+    </div>
+
+    <div class="bloque-titulo"><span class="num">2</span><h2>¿Dónde está el problema?</h2><span class="desc">Motivos, inmuebles que reinciden y calidad de la asignación</span></div>
+
+    <div class="card">
+      <h2>Categoría × área</h2>
+      <div class="card-sub" id="subMatriz">Últimas 4 semanas completas</div>
+      <div class="tabla-scroll" id="matrizCategorias"></div>
+      <div class="metas-nota">Número = quejas en las últimas 4 semanas. Debajo, la variación contra las 4 semanas anteriores (verde = bajó, rojo = subió). El color de fondo indica el peso de la categoría dentro de su área.</div>
+    </div>
+
+    <div class="card">
+      <h2>Reincidencia por inmueble (NID)</h2>
+      <div class="card-sub" id="subReincidencia">Cargando tickets…</div>
+      <div id="reincidencia"></div>
+      <div class="metas-nota">Reincidente = un mismo NID con 2 o más quejas en los últimos 30 días dentro de la misma área. El NID identifica al inmueble, no a la persona. Como se cuenta por área, si el seller y el buyer del mismo inmueble se quejan una vez cada uno, no es reincidencia: cada queja queda en su área.</div>
+    </div>
+
+    <div class="card">
+      <h2>Quejas sin colaborador asignado</h2>
+      <div class="card-sub" id="subSinAsignar">Últimas 4 semanas completas</div>
+      <div id="sinAsignar"></div>
+      <div class="metas-nota">Mientras una queja no tenga colaborador, no entra en ningún ranking ni en el desglose del mensaje de Chat. Este porcentaje mide qué tanto del volumen real queda fuera del accountability individual.</div>
+    </div>
+
+    <div class="bloque-titulo"><span class="num">3</span><h2>Tendencia</h2><span class="desc">Cómo evoluciona cada área en el tiempo</span></div>
+
+    <div class="card">
+      <h2>Tendencia semanal por área</h2>
+      <div class="card-sub" id="subSemanalAreas">Últimas 16 semanas completas, cada área contra su meta</div>
+      <div class="mini-grid" id="semanalPorArea"></div>
+      <div class="metas-nota">Barra verde = semana en meta; roja = por encima; gris = área sin meta. La línea punteada es la meta vigente. En México cada barra es la suma de las últimas 4 semanas, igual que su meta.</div>
+    </div>
+
+    <div class="card">
+      <h2>Tendencia diaria por área</h2>
+      <div class="card-sub">Tickets reportados en cada alerta diaria (día vencido)</div>
+      <div class="filtros" id="filtrosDiario"></div>
+      <div style="margin-bottom:16px;">
+        <label for="selectorMes" style="font-size:13px;color:var(--gray-muted);margin-right:8px;">Ver periodo:</label>
+        <select id="selectorMes" style="padding:6px 12px;border-radius:8px;border:1px solid #E5E0F5;font-size:13px;font-family:inherit;background:white;color:var(--text-dark);"></select>
+      </div>
+      <div class="chart-wrap" id="chartDiario"></div>
+    </div>
+
+    <div class="card">
+      <h2>Mes vs. mes anterior</h2>
+      <div class="card-sub" id="fechaComparacionMensual"></div>
+      <div id="comparacionMensual"></div>
+    </div>
+
+    <div class="card" style="text-align:center;">
+      <button class="btn-exportar" id="btnExportarCsv">⬇️ Descargar histórico completo (CSV)</button>
+    </div>
+
+    <div class="fecha-corte" id="fechaActualizacion"></div>
+  </div>
+</main>
+
+<script>
 // ============================================================
-// PUNTOS DE ENTRADA WEB (sirven el tablero y reciben/entregan datos)
+// Sin librerías externas (Chart.js, CDN, etc.) — todo se dibuja
+// con SVG generado a mano, para que funcione aunque la red del
+// trabajo bloquee dominios externos.
 // ============================================================
-function doGet(e) {
-  if (e.parameter.action === 'getTickets') {
-    return leerTickets_();
+
+const BASE_URL = 'https://script.google.com/macros/s/AKfycbwMFgpkJtXR4JQwJe211DyTrMir3UsUO6IDcSGqCGqkP2MkXe4BHzqoLpD7soeMBWUy/exec';
+
+const COLORES_AREA = {
+  'Trámites Sellers Colombia': '#5928E5',
+  'Colombia - Buyers': '#00C29C',
+  'Colombia - Inmobiliaria': '#1A1033',
+  'México - Sellers': '#8A3FFC',
+  'México - Buyers': '#2E86DE',
+  'México - Inmobiliaria': '#B8860B',
+  'Trámites Buyers e Inmobiliaria Colombia': '#0E7C6B',
+  'Trámites México (todo)': '#6B6B7A',
+};
+
+// Las 6 sub-áreas medidas por separado (no se suman con las filas combinadas)
+const AREAS_PRINCIPALES = [
+  'Trámites Sellers Colombia',
+  'Colombia - Buyers',
+  'Colombia - Inmobiliaria',
+  'México - Sellers',
+  'México - Buyers',
+  'México - Inmobiliaria',
+];
+const AREAS_COLOMBIA = ['Trámites Sellers Colombia', 'Colombia - Buyers', 'Colombia - Inmobiliaria'];
+const AREAS_MEXICO = ['México - Sellers', 'México - Buyers', 'México - Inmobiliaria'];
+// Totales por grupo de Chat (como los recibe cada gerente)
+const AREAS_GRUPO_CHAT = ['Trámites Sellers Colombia', 'Trámites Buyers e Inmobiliaria Colombia', 'Trámites México (todo)'];
+
+// ------------------------------------------------------------
+// METAS POR ÁREA (acordadas sept 2026)
+// base = mediana semanal 5-ene a 20-sep-2026 (en semanas = ventana)
+// q4 = base −15% (vigente hasta 31-dic-2026); q1 = base −30% (desde 1-ene-2027)
+// ventana = número de semanas completas que se suman para evaluar
+// ------------------------------------------------------------
+// Recalculadas con el alcance correcto: solo áreas "Trámites Sellers /
+// Buyers / Inmobiliaria" (validado contra BigQuery, 23-sep-2026).
+// q4/q1 = null -> sin semáforo: volumen demasiado bajo, seguimiento caso a caso.
+const METAS = {
+  'Trámites Sellers Colombia': { ventana: 1, base: 22,   q4: 19,   q1: 15 },
+  'Colombia - Buyers':         { ventana: 1, base: 15,   q4: 13,   q1: 11 },
+  'Colombia - Inmobiliaria':   { ventana: 1, base: 11,   q4: 9,    q1: 8 },
+  'México - Sellers':          { ventana: 4, base: 15.5, q4: 13,   q1: 11 },
+  'México - Buyers':           { ventana: 4, base: 3.5,  q4: null, q1: null },
+  'México - Inmobiliaria':     { ventana: 4, base: 4,    q4: null, q1: null },
+};
+let FECHA_CAMBIO_META = '2027-01-01';
+let ETIQUETA_VIGENTE = 'Q4 2026';
+let ETIQUETA_SIGUIENTE = 'Q1 2027';
+let ORIGEN_METAS = 'valores de respaldo del código';
+
+// Las metas oficiales viven en la pestaña "Metas" del Sheet (endpoint getMetas).
+// Los valores de METAS de arriba son solo respaldo si la pestaña no responde.
+async function cargarMetas() {
+  try {
+    const resp = await fetch(BASE_URL + '?action=getMetas', { cache: 'no-store' });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const filas = await resp.json();
+    if (!Array.isArray(filas) || filas.length === 0) return;
+    filas.forEach(function (f) {
+      if (!f.nombre_metricas || !METAS[f.nombre_metricas]) return;
+      const vig = f.meta_vigente === null || f.meta_vigente === '' ? null : Number(f.meta_vigente);
+      const sig = f.meta_siguiente === null || f.meta_siguiente === '' ? vig : Number(f.meta_siguiente);
+      METAS[f.nombre_metricas] = {
+        ventana: Number(f.ventana_semanas) || 1,
+        base: Number(f.linea_base),
+        q4: vig,
+        q1: vig === null ? null : sig,
+      };
+    });
+    if (filas[0].fecha_cambio) FECHA_CAMBIO_META = String(filas[0].fecha_cambio).slice(0, 10);
+    if (filas[0].etiqueta_vigente) ETIQUETA_VIGENTE = String(filas[0].etiqueta_vigente);
+    if (filas[0].etiqueta_siguiente) ETIQUETA_SIGUIENTE = String(filas[0].etiqueta_siguiente);
+    ORIGEN_METAS = 'pestaña Metas del Sheet';
+  } catch (err) {
+    console.warn('No se pudieron cargar las metas del Sheet; se usan las de respaldo:', err);
   }
-  if (e.parameter.action === 'getDict') {
-    return leerDiccionario_();
-  }
-  if (e.parameter.action === 'getCorrections') {
-    return leerCorrecciones_();
-  }
-  if (e.parameter.action === 'getMetricas') {
-    return leerMetricasHistorico_();
-  }
-  if (e.parameter.action === 'getMetas') {
-    // Metas oficiales de la pestaña "Metas" del Sheet (función en AlertasDiarias.gs)
-    return leerMetasJson_();
-  }
-  return HtmlService.createHtmlOutputFromFile('index')
-    .setTitle('Tablero Operativo de Riesgo — Habi')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
-function doPost(e) {
-  var payload = JSON.parse(e.postData.contents);
-
-  if (payload.action === 'saveTickets') {
-    guardarTickets_(payload.tickets);
-    return ContentService.createTextOutput(JSON.stringify({status: 'ok', total: payload.tickets.length}))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
-
-  if (payload.action === 'saveDict') {
-    guardarDiccionario_(payload.dict);
-    return ContentService.createTextOutput(JSON.stringify({status: 'ok'}))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
-
-  if (payload.action === 'saveCorrections') {
-    guardarCorrecciones_(payload.corrections);
-    return ContentService.createTextOutput(JSON.stringify({status: 'ok'}))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
-
-  // Notificación a Google Chat (comportamiento por defecto)
-  var mensaje = { text: payload.text || "Sin mensaje" };
-  UrlFetchApp.fetch(CHAT_WEBHOOK_URL, {
-    method: "post",
-    contentType: "application/json",
-    payload: JSON.stringify(mensaje)
+// % de reducción que representa una meta frente a la línea base (para textos)
+function pctMeta(campo) {
+  let meta = 0, base = 0;
+  Object.keys(METAS).forEach(function (a) {
+    const m = METAS[a];
+    if (m[campo] === null) return;
+    meta += m[campo]; base += m.base;
   });
-  return ContentService.createTextOutput(JSON.stringify({status: 'ok'}))
-    .setMimeType(ContentService.MimeType.JSON);
+  return base > 0 ? Math.round((meta / base - 1) * 100) : 0;
 }
 
-// ============================================================
-// ALMACENAMIENTO COMPARTIDO: TICKETS (Google Sheet como base de datos simple)
-// ============================================================
-function getSheet_() {
-  var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-  var sheet = ss.getSheetByName('Tickets');
-  if (!sheet) sheet = ss.insertSheet('Tickets');
-  return sheet;
+// Ya no hay una sola meta para todas las áreas: las gráficas no dibujan línea de meta
+const META_DIARIA = null;
+const META_SEMANAL = null;
+
+let datosGlobales = [];
+let areaFiltroActivo = null; // se inicializa en construirFiltros
+let mesFiltroActivo = 'all';
+
+// Nombres que se muestran en pantalla. Las llaves internas ('México - Sellers', etc.)
+// NO cambian, porque así están guardadas en el histórico de métricas y en la
+// pestaña Metas. Todas son solo áreas de Trámites.
+const ETIQUETA_AREA = {
+  'Trámites Sellers Colombia': 'Trámites Sellers Colombia',
+  'Colombia - Buyers': 'Trámites Buyers Colombia',
+  'Colombia - Inmobiliaria': 'Trámites Inmobiliaria Colombia',
+  'México - Sellers': 'Trámites Sellers México',
+  'México - Buyers': 'Trámites Buyers México',
+  'México - Inmobiliaria': 'Trámites Inmobiliaria México',
+};
+function etiquetaArea(area) {
+  return ETIQUETA_AREA[area] || area;
 }
 
-function guardarTickets_(tickets) {
-  var sheet = getSheet_();
-  sheet.clear();
-  if (tickets.length > 0) {
-    var filas = tickets.map(function(t){ return [JSON.stringify(t)]; });
-    sheet.getRange(1, 1, filas.length, 1).setValues(filas);
+function colorDeArea(area) {
+  return COLORES_AREA[area] || '#999999';
+}
+
+async function cargarDatos() {
+  await cargarMetas();
+  try {
+    const resp = await fetch(BASE_URL + '?action=getMetricas', { cache: 'no-store' });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const datos = await resp.json();
+    datosGlobales = datos;
+
+    document.getElementById('estado').style.display = 'none';
+    document.getElementById('contenido').style.display = 'block';
+
+    construirFiltros(datos);
+    construirSelectorMes(datos);
+    dibujarMetas(datos);
+    redibujarDiario(datos);
+    dibujarSemanalPorArea(datos);
+    dibujarComparacionMensual(datos);
+    dibujarAvanceBase(datos);
+    dibujarMatrizCategorias(datos);
+    dibujarSinAsignar(datos);
+    cargarReincidencia();
+
+    document.getElementById('fechaActualizacion').textContent =
+      'Datos actualizados al cargar esta página: ' + new Date().toLocaleString('es-MX');
+  } catch (err) {
+    console.error(err);
+    const estado = document.getElementById('estado');
+    estado.textContent = 'No se pudo cargar el histórico. Revisa que el endpoint "getMetricas" esté publicado en Apps Script (Implementar → Nueva versión). Detalle: ' + err.message;
+    estado.classList.add('error');
   }
 }
 
-function leerTickets_() {
-  var sheet = getSheet_();
-  var lastRow = sheet.getLastRow();
-  var tickets = [];
-  if (lastRow > 0) {
-    var valores = sheet.getRange(1, 1, lastRow, 1).getValues();
-    tickets = valores.map(function(row){
-      try { return JSON.parse(row[0]); } catch(err){ return null; }
-    }).filter(Boolean);
-  }
-  return ContentService.createTextOutput(JSON.stringify(tickets))
-    .setMimeType(ContentService.MimeType.JSON);
+function agruparParaSerie(datos, tipo, areasFiltro, mesFiltro) {
+  const filtradas = datos.filter(function (d) {
+    if (d.tipo !== tipo) return false;
+    if (areasFiltro.indexOf(d.area) === -1) return false;
+    if (mesFiltro && mesFiltro !== 'all' && !d.fecha_registro.startsWith(mesFiltro)) return false;
+    return true;
+  });
+
+  const mapa = {};
+  filtradas.forEach(function (d) {
+    mapa[d.fecha_registro + '|' + d.area] = d;
+  });
+
+  const fechas = Array.from(new Set(Object.values(mapa).map(function (d) { return d.fecha_registro; }))).sort();
+
+  const series = areasFiltro.map(function (area) {
+    const data = fechas.map(function (f) {
+      const fila = mapa[f + '|' + area];
+      return fila ? Number(fila.total) : null;
+    });
+
+    // Promedio móvil de 7 días (ignora huecos/null dentro de la ventana)
+    const promedio = data.map(function (_, i) {
+      const inicio = Math.max(0, i - 6);
+      const ventana = data.slice(inicio, i + 1).filter(function (v) { return v !== null && v !== undefined; });
+      if (ventana.length === 0) return null;
+      const suma = ventana.reduce(function (a, b) { return a + b; }, 0);
+      return suma / ventana.length;
+    });
+
+    return {
+      label: etiquetaArea(area),
+      color: colorDeArea(area),
+      data: data,
+      promedio: promedio,
+    };
+  }).filter(function (s) { return s.data.some(function (v) { return v !== null; }); });
+
+  return { fechas, series };
 }
 
-// ============================================================
-// ALMACENAMIENTO COMPARTIDO: DICCIONARIO DE HOMOLOGACIÓN
-// ============================================================
-function getDictSheet_() {
-  var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-  var sheet = ss.getSheetByName('Diccionario');
-  if (!sheet) sheet = ss.insertSheet('Diccionario');
-  return sheet;
-}
+// ------------------------------------------------------------
+// Dibuja una gráfica de línea con SVG puro, sin dependencias
+// ------------------------------------------------------------
+function crearSvgLineChart(fechas, series, metaValor, usarPromedio) {
+  const width = 900;
+  const height = 320;
+  const margin = { top: 20, right: 20, bottom: 34, left: 42 };
+  const innerW = width - margin.left - margin.right;
+  const innerH = height - margin.top - margin.bottom;
 
-function guardarDiccionario_(dict) {
-  var sheet = getDictSheet_();
-  sheet.clear();
-  sheet.getRange(1, 1).setValue(JSON.stringify(dict));
-}
+  const todosValores = series.flatMap(function (s) {
+    return s.data.filter(function (v) { return v !== null && v !== undefined; });
+  });
+  const maxVal = Math.max(1, metaValor || 0, ...todosValores);
+  const n = fechas.length;
+  const xStep = n > 1 ? innerW / (n - 1) : 0;
 
-function leerDiccionario_() {
-  var sheet = getDictSheet_();
-  var valor = sheet.getRange(1, 1).getValue();
-  var dict = {};
-  if (valor) {
-    try { dict = JSON.parse(valor); } catch (e) { dict = {}; }
-  }
-  return ContentService.createTextOutput(JSON.stringify(dict))
-    .setMimeType(ContentService.MimeType.JSON);
-}
+  function xPos(i) { return margin.left + i * xStep; }
+  function yPos(v) { return margin.top + innerH - (v / maxVal) * innerH; }
 
-// ============================================================
-// ALMACENAMIENTO COMPARTIDO: CORRECCIONES MANUALES POR TICKET
-// (reasignar analista / corregir área — sobreviven a la resincronización
-// automática de BigQuery cada 12 horas)
-// ============================================================
-function getCorreccionesSheet_() {
-  var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-  var sheet = ss.getSheetByName('Correcciones');
-  if (!sheet) sheet = ss.insertSheet('Correcciones');
-  return sheet;
-}
+  let svg = '<svg viewBox="0 0 ' + width + ' ' + height + '" width="100%" height="' + height + '" ' +
+    'xmlns="http://www.w3.org/2000/svg" font-family="Montserrat, Arial, sans-serif">';
 
-function guardarCorrecciones_(corrections) {
-  var sheet = getCorreccionesSheet_();
-  sheet.clear();
-  sheet.getRange(1, 1).setValue(JSON.stringify(corrections));
-}
-
-function leerCorrecciones_() {
-  var sheet = getCorreccionesSheet_();
-  var valor = sheet.getRange(1, 1).getValue();
-  var corrections = {};
-  if (valor) {
-    try { corrections = JSON.parse(valor); } catch (e) { corrections = {}; }
-  }
-  return ContentService.createTextOutput(JSON.stringify(corrections))
-    .setMimeType(ContentService.MimeType.JSON);
-}
-
-// ============================================================
-// AUTOMATIZACIÓN: trae los datos de BigQuery (se ejecuta sola, 2x al día)
-// ============================================================
-function actualizarDesdeBigQuery() {
-  var query = `
-WITH interacciones_unicas AS (
-  SELECT
-    interaccion_id,
-    fecha_creacion,
-    FORMAT_DATE('%B', fecha_creacion) AS mes,
-    nid,
-    categoria,
-    subcategoria,
-    empresa,
-    infra,
-    nombre_colaborador,
-    equipo_solucion,
-    area_responsable,
-    primer_resumen_ia,
-    segundo_resumen_ia,
-    ROW_NUMBER() OVER (
-      PARTITION BY interaccion_id
-      ORDER BY fecha_creacion DESC
-    ) AS fila
-  FROM
-    \`papyrus-master.sac_gold.mart_informacion_detallada_interacciones_global\`
-  WHERE
-    estado IN ('open', 'hold', 'pending', 'solved', 'closed', 'resolved')
-    AND motivo = 'Problema (queja / reclamo)'
-    AND fecha_creacion >= '${FECHA_INICIO_HISTORICO}'
-    AND empresa IN ('Habi Colombia', 'Tuhabi México')
-)
-SELECT
-  * EXCEPT(fila)
-FROM
-  interacciones_unicas
-WHERE
-  fila = 1
-`;
-
-  var request = {query: query, useLegacySql: false};
-  var queryResults = BigQuery.Jobs.query(request, BIGQUERY_PROJECT_ID);
-  var jobId = queryResults.jobReference.jobId;
-
-  var espera = 500;
-  while (!queryResults.jobComplete) {
-    Utilities.sleep(espera);
-    espera = Math.min(espera * 2, 5000);
-    queryResults = BigQuery.Jobs.getQueryResults(BIGQUERY_PROJECT_ID, jobId);
+  const divisiones = 4;
+  for (let g = 0; g <= divisiones; g++) {
+    const gv = (maxVal / divisiones) * g;
+    const gy = yPos(gv);
+    svg += '<line x1="' + margin.left + '" y1="' + gy + '" x2="' + (margin.left + innerW) + '" y2="' + gy +
+      '" stroke="#E5E0F5" stroke-width="1" />';
+    svg += '<text x="' + (margin.left - 8) + '" y="' + (gy + 4) + '" text-anchor="end" font-size="11" fill="#6B6B7A">' +
+      Math.round(gv) + '</text>';
   }
 
-  var fields = queryResults.schema.fields;
-  function filaAObjeto(row) {
-    var obj = {};
-    for (var i = 0; i < fields.length; i++) obj[fields[i].name] = row.f[i].v;
-    return obj;
+  if (metaValor) {
+    const metaY = yPos(metaValor);
+    svg += '<line x1="' + margin.left + '" y1="' + metaY + '" x2="' + (margin.left + innerW) + '" y2="' + metaY +
+      '" stroke="#B8860B" stroke-width="1.5" stroke-dasharray="6,4" />';
+    svg += '<text x="' + (margin.left + innerW - 4) + '" y="' + (metaY - 6) +
+      '" text-anchor="end" font-size="11" fill="#B8860B" font-weight="bold">Meta: ' + metaValor + '</text>';
   }
 
-  var registros = (queryResults.rows || []).map(filaAObjeto);
-
-  while (queryResults.pageToken) {
-    queryResults = BigQuery.Jobs.getQueryResults(BIGQUERY_PROJECT_ID, jobId, {pageToken: queryResults.pageToken});
-    registros = registros.concat((queryResults.rows || []).map(filaAObjeto));
+  const maxEtiquetas = 7;
+  const pasoEtiqueta = Math.max(1, Math.ceil(n / maxEtiquetas));
+  for (let i = 0; i < n; i += pasoEtiqueta) {
+    svg += '<text x="' + xPos(i) + '" y="' + (height - margin.bottom + 16) +
+      '" text-anchor="middle" font-size="10" fill="#6B6B7A">' + fechas[i].slice(5) + '</text>';
   }
 
-  guardarTickets_(registros);
-  Logger.log("Actualizados " + registros.length + " tickets desde BigQuery.");
+  if (usarPromedio) {
+    // Puntos crudos tenues (muestran el detalle real sin conectar zigzag)
+    series.forEach(function (s) {
+      s.data.forEach(function (v, i) {
+        if (v === null || v === undefined) return;
+        svg += '<circle cx="' + xPos(i) + '" cy="' + yPos(v) + '" r="2.5" fill="' + s.color + '" opacity="0.3" />';
+      });
+    });
+    // Línea de promedio móvil de 7 días — gruesa y sólida, es la que cuenta la historia
+    series.forEach(function (s) {
+      let pathD = '';
+      let empezado = false;
+      s.promedio.forEach(function (v, i) {
+        if (v === null || v === undefined) return;
+        const px = xPos(i), py = yPos(v);
+        pathD += (empezado ? 'L' : 'M') + px + ' ' + py + ' ';
+        empezado = true;
+      });
+      if (pathD) {
+        svg += '<path d="' + pathD.trim() + '" fill="none" stroke="' + s.color + '" stroke-width="3" stroke-linecap="round" />';
+      }
+    });
+  } else {
+    series.forEach(function (s) {
+      const puntos = [];
+      let pathD = '';
+      s.data.forEach(function (v, i) {
+        if (v === null || v === undefined) return;
+        const px = xPos(i), py = yPos(v);
+        pathD += (puntos.length === 0 ? 'M' : 'L') + px + ' ' + py + ' ';
+        puntos.push({ px: px, py: py, v: v, fecha: fechas[i] });
+      });
+      if (pathD) {
+        svg += '<path d="' + pathD.trim() + '" fill="none" stroke="' + s.color + '" stroke-width="2.5" />';
+      }
+      puntos.forEach(function (p) {
+        svg += '<circle cx="' + p.px + '" cy="' + p.py + '" r="3.5" fill="' + s.color + '">' +
+          '<title>' + p.fecha + ' — ' + s.label + ': ' + p.v + '</title></circle>';
+      });
+    });
+  }
+
+  svg += '</svg>';
+  return svg;
 }
+
+// ------------------------------------------------------------
+// Dibuja una gráfica de barras agrupadas con SVG puro
+// ------------------------------------------------------------
+function crearSvgBarChart(fechas, series, metaValor) {
+  const width = 900;
+  const height = 320;
+  const margin = { top: 20, right: 20, bottom: 34, left: 42 };
+  const innerW = width - margin.left - margin.right;
+  const innerH = height - margin.top - margin.bottom;
+
+  const todosValores = series.flatMap(function (s) {
+    return s.data.filter(function (v) { return v !== null && v !== undefined; });
+  });
+  const maxVal = Math.max(1, metaValor || 0, ...todosValores);
+  const n = fechas.length;
+  const numSeries = series.length || 1;
+
+  const grupoAncho = innerW / Math.max(n, 1);
+  const barraAncho = Math.max(2, (grupoAncho * 0.7) / numSeries);
+  const espacioEntreGrupos = grupoAncho * 0.15;
+
+  function yPos(v) { return margin.top + innerH - (v / maxVal) * innerH; }
+
+  let svg = '<svg viewBox="0 0 ' + width + ' ' + height + '" width="100%" height="' + height + '" ' +
+    'xmlns="http://www.w3.org/2000/svg" font-family="Montserrat, Arial, sans-serif">';
+
+  const divisiones = 4;
+  for (let g = 0; g <= divisiones; g++) {
+    const gv = (maxVal / divisiones) * g;
+    const gy = yPos(gv);
+    svg += '<line x1="' + margin.left + '" y1="' + gy + '" x2="' + (margin.left + innerW) + '" y2="' + gy +
+      '" stroke="#E5E0F5" stroke-width="1" />';
+    svg += '<text x="' + (margin.left - 8) + '" y="' + (gy + 4) + '" text-anchor="end" font-size="11" fill="#6B6B7A">' +
+      Math.round(gv) + '</text>';
+  }
+
+  if (metaValor) {
+    const metaY = yPos(metaValor);
+    svg += '<line x1="' + margin.left + '" y1="' + metaY + '" x2="' + (margin.left + innerW) + '" y2="' + metaY +
+      '" stroke="#B8860B" stroke-width="1.5" stroke-dasharray="6,4" />';
+    svg += '<text x="' + (margin.left + innerW - 4) + '" y="' + (metaY - 6) +
+      '" text-anchor="end" font-size="11" fill="#B8860B" font-weight="bold">Meta: ' + metaValor + '</text>';
+  }
+
+  for (let i = 0; i < n; i++) {
+    const grupoX = margin.left + i * grupoAncho + espacioEntreGrupos / 2;
+    series.forEach(function (s, si) {
+      const v = s.data[i];
+      if (v === null || v === undefined) return;
+      const bx = grupoX + si * barraAncho;
+      const by = yPos(v);
+      const bh = margin.top + innerH - by;
+      svg += '<rect x="' + bx + '" y="' + by + '" width="' + barraAncho + '" height="' + bh +
+        '" fill="' + s.color + '" rx="2">' +
+        '<title>' + fechas[i] + ' — ' + s.label + ': ' + v + '</title></rect>';
+    });
+  }
+
+  const maxEtiquetasBar = 12;
+  const pasoEtiquetaBar = Math.max(1, Math.ceil(n / maxEtiquetasBar));
+  for (let i = 0; i < n; i += pasoEtiquetaBar) {
+    const centroGrupo = margin.left + i * grupoAncho + grupoAncho / 2;
+    svg += '<text x="' + centroGrupo + '" y="' + (height - margin.bottom + 16) +
+      '" text-anchor="middle" font-size="10" fill="#6B6B7A">' + fechas[i].slice(5) + '</text>';
+  }
+
+  svg += '</svg>';
+  return svg;
+}
+
+function construirLeyenda(series) {
+  let html = '<div class="chart-legend">';
+  series.forEach(function (s) {
+    html += '<div class="item"><span class="dot" style="background:' + s.color + ';"></span>' + s.label + '</div>';
+  });
+  html += '</div>';
+  return html;
+}
+
+function dibujarLineChart(contenedorId, datos, tipo, areasFiltro, mesFiltro) {
+  const contenedor = document.getElementById(contenedorId);
+  const { fechas, series } = agruparParaSerie(datos, tipo, areasFiltro, mesFiltro);
+
+  if (fechas.length === 0 || series.length === 0) {
+    contenedor.innerHTML = '<div class="sin-datos">No hay datos para el periodo/áreas seleccionadas.</div>';
+    return;
+  }
+
+  const nota = '<div style="font-size:11px;color:var(--gray-muted);margin-top:8px;">' +
+    'La línea gruesa es el promedio de los últimos 7 días (la tendencia real). ' +
+    'Los puntos tenues son el dato exacto de cada día individual.</div>';
+
+  contenedor.innerHTML = crearSvgLineChart(fechas, series, META_DIARIA, true) + construirLeyenda(series) + nota;
+}
+
+function dibujarBarChart(contenedorId, datos, tipo, areasFiltro) {
+  const contenedor = document.getElementById(contenedorId);
+  const { fechas, series } = agruparParaSerie(datos, tipo, areasFiltro);
+
+  if (fechas.length === 0 || series.length === 0) {
+    contenedor.innerHTML = '<div class="sin-datos">Todavía no hay suficientes datos para graficar. Se irá llenando cada lunes.</div>';
+    return;
+  }
+
+  contenedor.innerHTML = crearSvgBarChart(fechas, series, META_SEMANAL) + construirLeyenda(series);
+}
+
+// ------------------------------------------------------------
+// Utilidades de fechas (todo en UTC para que no dependa del navegador)
+// ------------------------------------------------------------
+function sumarDias(fechaStr, dias) {
+  const d = new Date(fechaStr + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + dias);
+  return d.toISOString().slice(0, 10);
+}
+function lunesDe(fechaStr) {
+  const d = new Date(fechaStr + 'T00:00:00Z');
+  return sumarDias(fechaStr, -((d.getUTCDay() + 6) % 7));
+}
+function hoyLocal() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+// Lunes de la última semana completa (lunes a domingo) antes de hoy
+function lunesUltimaSemanaCompleta() {
+  return sumarDias(lunesDe(hoyLocal()), -7);
+}
+function fechaCorta(fechaStr) {
+  const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  return parseInt(fechaStr.slice(8, 10), 10) + ' ' + meses[parseInt(fechaStr.slice(5, 7), 10) - 1];
+}
+
+// Totales semanales (lunes a domingo) calculados desde las filas diarias
+function totalesSemanales(datos, area) {
+  const mapa = {};
+  datos.forEach(function (d) {
+    if (d.tipo !== 'diario' || d.area !== area) return;
+    const l = lunesDe(d.fecha_registro);
+    mapa[l] = (mapa[l] || 0) + Number(d.total);
+  });
+  return mapa;
+}
+
+function metaVigente(meta, fechaStr) {
+  return fechaStr >= FECHA_CAMBIO_META ? meta.q1 : meta.q4;
+}
+
+// ------------------------------------------------------------
+// Tarjetas de metas por área — semáforo binario verde/rojo
+// ------------------------------------------------------------
+function dibujarMetas(datos) {
+  const contenedor = document.getElementById('metasPorArea');
+  const lunesFin = lunesUltimaSemanaCompleta();
+  const domingoFin = sumarDias(lunesFin, 6);
+  const trimestreInicio = domingoFin.slice(0, 5) +
+    String(Math.floor((parseInt(domingoFin.slice(5, 7), 10) - 1) / 3) * 3 + 1).padStart(2, '0') + '-01';
+  const etiquetaMeta = domingoFin >= FECHA_CAMBIO_META ? ETIQUETA_SIGUIENTE : ETIQUETA_VIGENTE;
+  const notaMetas = document.getElementById('notaMetas');
+  if (notaMetas) {
+    notaMetas.textContent = 'Línea base: mediana semanal del 5 de enero al 20 de septiembre de 2026. ' +
+      'Meta ' + ETIQUETA_VIGENTE + ' ≈ línea base ' + pctMeta('q4') + '%; meta ' + ETIQUETA_SIGUIENTE + ' ≈ línea base ' + pctMeta('q1') + '%. ' +
+      'Fuente de las metas: ' + ORIGEN_METAS + '.';
+  }
+
+  document.getElementById('subMetas').textContent =
+    'Corte: semana del ' + fechaCorta(lunesFin) + ' al ' + fechaCorta(domingoFin) + ' — meta vigente ' + etiquetaMeta +
+    '. Verde = en meta o por debajo; rojo = por encima.';
+
+  const grupos = [
+    { titulo: 'Colombia — Trámites Sellers', areas: ['Trámites Sellers Colombia'] },
+    { titulo: 'Colombia — Trámites Buyers e Inmobiliaria', areas: ['Colombia - Buyers', 'Colombia - Inmobiliaria'] },
+    { titulo: 'México — Trámites', areas: AREAS_MEXICO },
+  ];
+
+  contenedor.innerHTML = grupos.map(function (g) {
+    const tarjetas = g.areas.map(function (area) {
+      const meta = METAS[area];
+      const semanas = totalesSemanales(datos, area);
+
+      function valorVentana(lunes) {
+        let suma = 0;
+        for (let i = 0; i < meta.ventana; i++) {
+          const l = sumarDias(lunes, -7 * i);
+          if (semanas[l] === undefined) return null;
+          suma += semanas[l];
+        }
+        return suma;
+      }
+
+      const valor = valorVentana(lunesFin);
+      if (valor === null) {
+        return '<div class="meta-card"><div class="nombre-area">' + etiquetaArea(area) + '</div>' +
+          '<div class="detalle">Sin datos suficientes para el corte.</div></div>';
+      }
+      const textoVentanaSeg = 'tickets en las últimas 4 semanas (' + fechaCorta(sumarDias(lunesFin, -21)) + ' – ' + fechaCorta(domingoFin) + ')';
+      if (meta.q4 === null) {
+        return '<div class="meta-card">' +
+          '<div class="nombre-area">' + etiquetaArea(area) + '</div>' +
+          '<div class="fila"><span class="valor" style="color:' + colorDeArea(area) + ';">' + valor + '</span>' +
+          '<span class="vs">sin meta</span></div>' +
+          '<div class="detalle">' + textoVentanaSeg + '</div>' +
+          '<span class="estado-pill" style="background:#F0EDFB;color:var(--gray-muted);">Seguimiento caso a caso</span>' +
+          '<div class="detalle">Volumen demasiado bajo para un semáforo (línea base: ' + meta.base + ' cada 4 semanas). Cada queja se revisa individualmente.</div>' +
+        '</div>';
+      }
+      const metaActual = metaVigente(meta, domingoFin);
+      const enMeta = valor <= metaActual;
+
+      // Semanas del trimestre en curso que cumplieron la meta
+      let cumplidas = 0, evaluadas = 0;
+      for (let l = lunesDe(trimestreInicio) < trimestreInicio ? sumarDias(lunesDe(trimestreInicio), 7) : trimestreInicio;
+           l <= lunesFin; l = sumarDias(l, 7)) {
+        const v = valorVentana(l);
+        if (v === null) continue;
+        evaluadas++;
+        if (v <= metaVigente(meta, sumarDias(l, 6))) cumplidas++;
+      }
+
+      const textoVentana = meta.ventana === 1
+        ? 'tickets en la semana'
+        : 'tickets en las últimas 4 semanas (' + fechaCorta(sumarDias(lunesFin, -21)) + ' – ' + fechaCorta(domingoFin) + ')';
+      const baseTxt = meta.ventana === 1 ? meta.base + ' por semana' : meta.base + ' cada 4 semanas';
+
+      return '<div class="meta-card ' + (enMeta ? 'verde' : 'rojo') + '">' +
+        '<div class="nombre-area">' + etiquetaArea(area) + '</div>' +
+        '<div class="fila"><span class="valor" style="color:' + colorDeArea(area) + ';">' + valor + '</span>' +
+        '<span class="vs">/ meta ' + metaActual + '</span></div>' +
+        '<div class="detalle">' + textoVentana + '</div>' +
+        '<span class="estado-pill">' + (enMeta ? 'En meta' : 'Fuera de meta (+' + (valor - metaActual) + ')') + '</span>' +
+        '<div class="detalle">' +
+          (evaluadas > 0 ? 'En meta ' + cumplidas + ' de ' + evaluadas + ' semanas del trimestre<br>' : '') +
+          'Línea base: ' + baseTxt + ' · Meta ' + ETIQUETA_VIGENTE + ': ' + meta.q4 + ' · Meta ' + ETIQUETA_SIGUIENTE + ': ' + meta.q1 +
+        '</div>' +
+      '</div>';
+    }).join('');
+    return '<div class="metas-grupo"><h3>' + g.titulo + '</h3><div class="metas-grid">' + tarjetas + '</div></div>';
+  }).join('');
+}
+
+// ------------------------------------------------------------
+// Gráfica semanal: últimas 16 semanas completas, calculadas desde las
+// filas diarias, con el mismo filtro de áreas que la gráfica diaria
+// ------------------------------------------------------------
+function redibujarSemanal(datos) {
+  const lunesFin = lunesUltimaSemanaCompleta();
+  const lunesInicio = sumarDias(lunesFin, -7 * 15);
+  const filas = [];
+  areaFiltroActivo.forEach(function (area) {
+    const semanas = totalesSemanales(datos, area);
+    Object.keys(semanas).forEach(function (l) {
+      if (l < lunesInicio || l > lunesFin) return;
+      filas.push({ tipo: 'semanal', area: area, fecha_registro: l, total: semanas[l] });
+    });
+  });
+  dibujarBarChart('chartSemanal', filas, 'semanal', areaFiltroActivo);
+}
+
+// ------------------------------------------------------------
+// Tendencia semanal: una mini-gráfica por área contra su meta
+// ------------------------------------------------------------
+function crearMiniBarras(valores, etiquetas, meta, color) {
+  const W = 300, H = 130, padL = 26, padB = 18, padT = 12;
+  const maxV = Math.max(1, meta || 0, ...valores) * 1.15;
+  const n = valores.length;
+  const ancho = (W - padL - 4) / n;
+  const y = function (v) { return padT + (H - padT - padB) * (1 - v / maxV); };
+  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Montserrat, Arial, sans-serif">';
+  [0, Math.round(maxV / 2), Math.round(maxV)].forEach(function (g) {
+    svg += '<line x1="' + padL + '" x2="' + W + '" y1="' + y(g) + '" y2="' + y(g) + '" stroke="#EEEAF8"/>' +
+      '<text x="' + (padL - 4) + '" y="' + (y(g) + 3) + '" font-size="8" text-anchor="end" fill="#8A8799">' + g + '</text>';
+  });
+  valores.forEach(function (v, i) {
+    const c = meta === null ? '#B9B5C9' : (v <= meta ? '#00A884' : '#D64545');
+    const x = padL + i * ancho + ancho * 0.15;
+    svg += '<rect x="' + x + '" y="' + y(v) + '" width="' + (ancho * 0.7) + '" height="' + Math.max(0, H - padB - y(v)) + '" rx="2" fill="' + c + '"><title>' + etiquetas[i] + ': ' + v + '</title></rect>';
+    if (i % 4 === 0 || i === n - 1) {
+      svg += '<text x="' + (x + ancho * 0.35) + '" y="' + (H - 5) + '" font-size="8" text-anchor="middle" fill="#8A8799">' + etiquetas[i] + '</text>';
+    }
+  });
+  if (meta !== null) {
+    svg += '<line x1="' + padL + '" x2="' + W + '" y1="' + y(meta) + '" y2="' + y(meta) + '" stroke="' + color + '" stroke-width="1.5" stroke-dasharray="4 3"/>' +
+      '<text x="' + (W - 2) + '" y="' + (y(meta) - 3) + '" font-size="9" text-anchor="end" fill="' + color + '" font-weight="700" stroke="#FFFFFF" stroke-width="3" paint-order="stroke">meta ' + meta + '</text>';
+  }
+  return svg + '</svg>';
+}
+
+function dibujarSemanalPorArea(datos) {
+  const lunesFin = lunesUltimaSemanaCompleta();
+  const N = 16;
+  document.getElementById('subSemanalAreas').textContent =
+    'Últimas ' + N + ' semanas completas (hasta el ' + fechaCorta(sumarDias(lunesFin, 6)) + '), cada área contra su meta vigente';
+
+  document.getElementById('semanalPorArea').innerHTML = AREAS_PRINCIPALES.map(function (area) {
+    const meta = METAS[area];
+    const semanas = totalesSemanales(datos, area);
+    const valores = [], etiquetas = [];
+    for (let i = N - 1; i >= 0; i--) {
+      const l = sumarDias(lunesFin, -7 * i);
+      let v = 0;
+      for (let k = 0; k < meta.ventana; k++) v += semanas[sumarDias(l, -7 * k)] || 0;
+      valores.push(v);
+      etiquetas.push(fechaCorta(l));
+    }
+    const metaActual = meta.q4 === null ? null : metaVigente(meta, sumarDias(lunesFin, 6));
+    const enMeta = metaActual === null ? null : valores.filter(function (v) { return v <= metaActual; }).length;
+    const sub = metaActual === null
+      ? 'Sin meta por bajo volumen · suma móvil de 4 semanas'
+      : (meta.ventana === 4 ? 'Suma móvil de 4 semanas · ' : 'Quejas por semana · ') + 'en meta ' + enMeta + ' de ' + N + ' semanas';
+    return '<div class="mini-card"><div class="t">' + etiquetaArea(area) + '</div><div class="s">' + sub + '</div>' +
+      crearMiniBarras(valores, etiquetas, metaActual, colorDeArea(area)) + '</div>';
+  }).join('');
+}
+
+function construirFiltros(datos) {
+  const contenedor = document.getElementById('filtrosDiario');
+  contenedor.innerHTML = '';
+
+  const opciones = [
+    { label: 'Las 6 áreas', areas: AREAS_PRINCIPALES },
+    { label: 'Colombia (por sub-área)', areas: AREAS_COLOMBIA },
+    { label: 'México (por sub-área)', areas: AREAS_MEXICO },
+    { label: 'Totales por grupo de Chat', areas: AREAS_GRUPO_CHAT },
+  ];
+
+  const INICIAL = 1; // Colombia por sub-área: México tiene 5 veces menos volumen y sus líneas se aplastan
+  areaFiltroActivo = opciones[INICIAL].areas;
+
+  opciones.forEach(function (op, i) {
+    const btn = document.createElement('button');
+    btn.textContent = op.label;
+    if (i === INICIAL) btn.classList.add('activo');
+    btn.addEventListener('click', function () {
+      Array.from(contenedor.children).forEach(function (b) { b.classList.remove('activo'); });
+      btn.classList.add('activo');
+      areaFiltroActivo = op.areas;
+      redibujarDiario(datos);
+    });
+    contenedor.appendChild(btn);
+  });
+}
+
+// ------------------------------------------------------------
+// Construye el selector de mes con los meses realmente presentes
+// en los datos (más "Todo el histórico" y "Últimos 30 días")
+// ------------------------------------------------------------
+function construirSelectorMes(datos) {
+  const select = document.getElementById('selectorMes');
+  select.innerHTML = '';
+
+  const nombresMes = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+  const mesesUnicos = Array.from(new Set(
+    datos.filter(function (d) { return d.tipo === 'diario'; })
+      .map(function (d) { return d.fecha_registro.slice(0, 7); }) // "YYYY-MM"
+  )).sort().reverse();
+
+  const opcionTodos = document.createElement('option');
+  opcionTodos.value = 'all';
+  opcionTodos.textContent = 'Todo el histórico';
+  select.appendChild(opcionTodos);
+
+  const opcion30 = document.createElement('option');
+  opcion30.value = 'ultimos30';
+  opcion30.textContent = 'Últimos 30 días';
+  select.appendChild(opcion30);
+
+  mesesUnicos.forEach(function (ym) {
+    const partes = ym.split('-');
+    const nombre = nombresMes[parseInt(partes[1], 10) - 1] + ' ' + partes[0];
+    const opcion = document.createElement('option');
+    opcion.value = ym;
+    opcion.textContent = nombre.charAt(0).toUpperCase() + nombre.slice(1);
+    select.appendChild(opcion);
+  });
+
+  select.value = 'all';
+  mesFiltroActivo = 'all';
+
+  select.addEventListener('change', function () {
+    mesFiltroActivo = select.value;
+    redibujarDiario(datos);
+  });
+}
+
+// ------------------------------------------------------------
+// Redibuja la gráfica diaria combinando el filtro de área + mes.
+// "ultimos30" se resuelve a un rango de fechas real antes de graficar.
+// ------------------------------------------------------------
+function redibujarDiario(datos) {
+  if (mesFiltroActivo === 'ultimos30') {
+    const todasFechas = Array.from(new Set(
+      datos.filter(function (d) { return d.tipo === 'diario'; }).map(function (d) { return d.fecha_registro; })
+    )).sort();
+    const desde = todasFechas.length > 30 ? todasFechas[todasFechas.length - 30] : todasFechas[0];
+    const datosFiltrados = datos.filter(function (d) { return d.tipo !== 'diario' || d.fecha_registro >= desde; });
+    dibujarLineChart('chartDiario', datosFiltrados, 'diario', areaFiltroActivo, 'all');
+  } else {
+    dibujarLineChart('chartDiario', datos, 'diario', areaFiltroActivo, mesFiltroActivo);
+  }
+}
+
+// ------------------------------------------------------------
+// Dibuja una mini-gráfica de línea (sparkline) sin ejes ni etiquetas
+// ------------------------------------------------------------
+function crearSparklineSvg(valores, color) {
+  const width = 200;
+  const height = 44;
+  const pad = 4;
+
+  if (valores.length === 0) {
+    return '<svg viewBox="0 0 ' + width + ' ' + height + '" width="100%" height="' + height + '"></svg>';
+  }
+
+  const maxVal = Math.max(1, ...valores);
+  const minVal = Math.min(...valores);
+  const rango = Math.max(1, maxVal - minVal);
+  const n = valores.length;
+  const xStep = n > 1 ? (width - pad * 2) / (n - 1) : 0;
+
+  function xPos(i) { return pad + i * xStep; }
+  function yPos(v) { return height - pad - ((v - minVal) / rango) * (height - pad * 2); }
+
+  let pathD = '';
+  valores.forEach(function (v, i) {
+    pathD += (i === 0 ? 'M' : 'L') + xPos(i) + ' ' + yPos(v) + ' ';
+  });
+
+  const ultimoX = xPos(n - 1);
+  const ultimoY = yPos(valores[n - 1]);
+
+  return '<svg viewBox="0 0 ' + width + ' ' + height + '" width="100%" height="' + height + '" xmlns="http://www.w3.org/2000/svg">' +
+    '<path d="' + pathD.trim() + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.85" />' +
+    '<circle cx="' + ultimoX + '" cy="' + ultimoY + '" r="3" fill="' + color + '" />' +
+    '</svg>';
+}
+
+// ------------------------------------------------------------
+// Tarjetas de resumen: última semana + tendencia + sparkline, por área
+// ------------------------------------------------------------
+function dibujarResumenKPI(datos) {
+  const semanales = datos.filter(function (d) { return d.tipo === 'diario' && AREAS_PRINCIPALES.indexOf(d.area) !== -1; });
+  const contenedor = document.getElementById('kpiResumen');
+
+  if (semanales.length === 0) {
+    contenedor.innerHTML = '<div class="sin-datos">Todavía no hay datos semanales suficientes.</div>';
+    return;
+  }
+
+  // Semanas completas calculadas desde las filas diarias (así nunca se
+  // muestra una semana a medias y coincide con la tarjeta de metas)
+  const lunesFin = lunesUltimaSemanaCompleta();
+  contenedor.innerHTML = AREAS_PRINCIPALES.map(function (area) {
+    const semanas = totalesSemanales(datos, area);
+    const filasArea = Object.keys(semanas)
+      .filter(function (l) { return l <= lunesFin; })
+      .sort()
+      .map(function (l) { return { fecha_registro: l, total: semanas[l] }; });
+
+    if (filasArea.length === 0) {
+      return '<div class="kpi-resumen-card"><div class="nombre-area">' + etiquetaArea(area) + '</div>' +
+        '<div class="sin-datos" style="padding:10px 0;">Sin datos todavía.</div></div>';
+    }
+
+    const ultima = filasArea[filasArea.length - 1];
+    const penultima = filasArea.length > 1 ? filasArea[filasArea.length - 2] : null;
+
+    let deltaHtml = '';
+    if (penultima) {
+      const delta = Number(ultima.total) - Number(penultima.total);
+      const pct = Number(penultima.total) > 0 ? Math.round((delta / Number(penultima.total)) * 100) : null;
+      const claseDelta = delta < 0 ? 'baja' : (delta > 0 ? 'sube' : 'igual');
+      const flecha = delta < 0 ? '↓' : (delta > 0 ? '↑' : '→');
+      const textoPct = pct !== null ? ' (' + (pct > 0 ? '+' + pct : pct) + '%)' : '';
+      deltaHtml = '<span class="delta ' + claseDelta + '">' + flecha + ' ' + Math.abs(delta) + textoPct + ' vs. semana pasada</span>';
+    }
+
+    const ultimasN = filasArea.slice(-10).map(function (f) { return Number(f.total); });
+    const color = colorDeArea(area);
+
+    return '<div class="kpi-resumen-card">' +
+      '<div class="nombre-area">' + etiquetaArea(area) + '</div>' +
+      '<div class="fila-numero"><span class="numero-grande" style="color:' + color + ';">' + ultima.total + '</span></div>' +
+      '<div class="etiqueta-numero">tickets — semana del ' + fechaCorta(ultima.fecha_registro) + ' al ' + fechaCorta(sumarDias(ultima.fecha_registro, 6)) + '</div>' +
+      deltaHtml +
+      '<div class="sparkline-wrap">' + crearSparklineSvg(ultimasN, color) + '</div>' +
+    '</div>';
+  }).join('');
+}
+
+// ------------------------------------------------------------
+// Comparación mes actual vs. mes anterior, por área principal
+// ------------------------------------------------------------
+function dibujarComparacionMensual(datos) {
+  // Solo días completos: se excluye hoy (incompleto) y cualquier fila posterior
+  const ayer = sumarDias(hoyLocal(), -1);
+  const diarios = datos.filter(function (d) {
+    return d.tipo === 'diario' && AREAS_PRINCIPALES.indexOf(d.area) !== -1 && d.fecha_registro <= ayer;
+  });
+  const contenedor = document.getElementById('comparacionMensual');
+
+  if (diarios.length === 0) {
+    contenedor.innerHTML = '<div class="sin-datos">Todavía no hay datos suficientes.</div>';
+    return;
+  }
+
+  const mesesUnicos = Array.from(new Set(diarios.map(function (d) { return d.fecha_registro.slice(0, 7); }))).sort();
+  const mesActual = mesesUnicos[mesesUnicos.length - 1];
+  const mesAnterior = mesesUnicos.length > 1 ? mesesUnicos[mesesUnicos.length - 2] : null;
+
+  const nombresMes = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  function nombreDeYm(ym) {
+    if (!ym) return '';
+    const partes = ym.split('-');
+    return nombresMes[parseInt(partes[1], 10) - 1] + ' ' + partes[0];
+  }
+
+  // Compara el mismo número de días en ambos meses (ej. 1–22 sep vs. 1–22 ago),
+  // para no comparar un mes a medias contra un mes completo.
+  const ultimoDia = diarios
+    .filter(function (d) { return d.fecha_registro.slice(0, 7) === mesActual; })
+    .map(function (d) { return parseInt(d.fecha_registro.slice(8, 10), 10); })
+    .reduce(function (a, b) { return Math.max(a, b); }, 0);
+
+  function totalDeArea(area, ym) {
+    return diarios
+      .filter(function (d) {
+        return d.area === area && d.fecha_registro.slice(0, 7) === ym &&
+          parseInt(d.fecha_registro.slice(8, 10), 10) <= ultimoDia;
+      })
+      .reduce(function (acc, d) { return acc + Number(d.total); }, 0);
+  }
+
+  // El mes está en curso si ayer no fue su último día
+  const mesEnCurso = sumarDias(ayer, 1).slice(0, 7) === mesActual;
+  document.getElementById('fechaComparacionMensual').textContent =
+    nombreDeYm(mesActual).replace(/^./, function (c) { return c.toUpperCase(); }) +
+    (mesAnterior ? ' vs. ' + nombreDeYm(mesAnterior) + ' — días 1 al ' + ultimoDia + ' de cada mes (hasta ayer)' : ' (sin mes anterior para comparar todavía)') +
+    (mesEnCurso
+      ? '. Cifra preliminar: el mes sigue en curso y las quejas que se escalan tarde se suman después con su fecha original.'
+      : '. Las quejas escaladas tarde pueden seguir sumándose unos días después del cierre del mes.');
+
+  contenedor.innerHTML = AREAS_PRINCIPALES.map(function (area) {
+    const actual = totalDeArea(area, mesActual);
+    const anterior = mesAnterior ? totalDeArea(area, mesAnterior) : null;
+    let deltaHtml = '';
+    if (anterior !== null) {
+      const delta = actual - anterior;
+      const pct = anterior > 0 ? Math.round((delta / anterior) * 100) : null;
+      const claseDelta = delta < 0 ? 'baja' : (delta > 0 ? 'sube' : 'igual');
+      const flecha = delta < 0 ? '↓' : (delta > 0 ? '↑' : '→');
+      const textoPct = pct !== null ? (pct > 0 ? '+' + pct : pct) + '%' : '';
+      deltaHtml = '<span class="delta ' + claseDelta + '">' + flecha + ' ' + Math.abs(delta) + ' (' + textoPct + ')</span>';
+    }
+    return '<div class="mes-row">' +
+      '<div class="area-nombre">' + etiquetaArea(area) + '</div>' +
+      '<div class="valores"><span class="actual" style="color:' + colorDeArea(area) + ';">' + actual + '</span>' + deltaHtml + '</div>' +
+    '</div>';
+  }).join('');
+}
+
+// ------------------------------------------------------------
+// Utilidades compartidas por las 4 tarjetas de análisis
+// ------------------------------------------------------------
+function esc(texto) {
+  return String(texto === undefined || texto === null ? '' : texto)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// Ventana de 4 semanas completas (lunes a domingo) y las 4 anteriores
+function ventanas4Semanas() {
+  const lunesFin = lunesUltimaSemanaCompleta();
+  const inicio = sumarDias(lunesFin, -21);
+  const fin = sumarDias(lunesFin, 6);
+  return {
+    inicio: inicio,
+    fin: fin,
+    prevInicio: sumarDias(inicio, -28),
+    prevFin: sumarDias(inicio, -1),
+    texto: fechaCorta(inicio) + ' – ' + fechaCorta(fin),
+  };
+}
+
+function filasDiariasEnRango(datos, area, desde, hasta) {
+  return datos.filter(function (d) {
+    return d.tipo === 'diario' && d.area === area && d.fecha_registro >= desde && d.fecha_registro <= hasta;
+  });
+}
+
+function sumarTotal(filas) {
+  return filas.reduce(function (acc, d) { return acc + Number(d.total); }, 0);
+}
+
+function sumarMapas(filas, campo) {
+  const m = {};
+  filas.forEach(function (d) {
+    const mapa = d[campo] || {};
+    Object.keys(mapa).forEach(function (k) { m[k] = (m[k] || 0) + Number(mapa[k]); });
+  });
+  return m;
+}
+
+function formatoPct(valor, conSigno) {
+  const r = Math.round(valor);
+  return (conSigno && r > 0 ? '+' : '') + r + '%';
+}
+
+function deltaHtml(delta, sufijo) {
+  if (delta === 0) return '<span style="color:var(--gray-muted);">=</span>';
+  const clase = delta < 0 ? 'verde-txt' : 'rojo-txt';
+  const flecha = delta < 0 ? '▼' : '▲';
+  return '<span class="' + clase + '">' + flecha + ' ' + (delta > 0 ? '+' : '') + delta + (sufijo || '') + '</span>';
+}
+
+const NOMBRE_CORTO = {
+  'Trámites Sellers Colombia': 'CO Sellers',
+  'Colombia - Buyers': 'CO Buyers',
+  'Colombia - Inmobiliaria': 'CO Inmobiliaria',
+  'México - Sellers': 'MX Sellers',
+  'México - Buyers': 'MX Buyers',
+  'México - Inmobiliaria': 'MX Inmobiliaria',
+};
+
+// ------------------------------------------------------------
+// 1. AVANCE VS. LÍNEA BASE — últimas 4 semanas completas
+// Verde = por debajo de la línea base; rojo = por encima.
+// ------------------------------------------------------------
+function dibujarAvanceBase(datos) {
+  const v = ventanas4Semanas();
+  document.getElementById('subAvance').textContent =
+    'Quejas del ' + v.texto + ' vs. la línea base de cada área para 4 semanas. Verde = por debajo de la base; rojo = por encima.';
+
+  function baseCuatroSemanas(area) {
+    const m = METAS[area];
+    return m.ventana === 1 ? m.base * 4 : m.base;
+  }
+
+  const filas = AREAS_PRINCIPALES.map(function (area) {
+    const actual = sumarTotal(filasDiariasEnRango(datos, area, v.inicio, v.fin));
+    const base = baseCuatroSemanas(area);
+    return { area: area, actual: actual, base: base, pct: base > 0 ? (actual - base) / base * 100 : 0 };
+  });
+
+  function tarjetaPais(nombre, areas) {
+    const f = filas.filter(function (x) { return areas.indexOf(x.area) !== -1; });
+    const actual = f.reduce(function (a, x) { return a + x.actual; }, 0);
+    const base = f.reduce(function (a, x) { return a + x.base; }, 0);
+    const pct = base > 0 ? (actual - base) / base * 100 : 0;
+    return '<div class="avance-pais">' +
+      '<div class="pais">' + nombre + '</div>' +
+      '<div class="pct ' + (pct <= 0 ? 'verde-txt' : 'rojo-txt') + '">' + formatoPct(pct, true) + '</div>' +
+      '<div class="det">' + actual + ' quejas vs. base de ' + Math.round(base) + ' en 4 semanas<br>Meta ' + ETIQUETA_VIGENTE + ': ' + pctMeta('q4') + '% · Meta ' + ETIQUETA_SIGUIENTE + ': ' + pctMeta('q1') + '%</div>' +
+    '</div>';
+  }
+
+  const filasHtml = filas.map(function (x) {
+    const escala = x.base * 1.6;
+    const ancho = Math.min(100, (x.actual / escala) * 100);
+    const posBase = (x.base / escala) * 100;
+    const color = x.pct <= 0 ? '#00A884' : '#D64545';
+    return '<div class="fila-avance">' +
+      '<div>' + esc(etiquetaArea(x.area)) + '<br><span style="font-size:11px;color:var(--gray-muted);">' + x.actual + ' vs. base ' + x.base + '</span></div>' +
+      '<div class="barra-avance"><div class="real" style="width:' + ancho + '%;background:' + color + ';"></div>' +
+        '<div class="base" style="left:' + posBase + '%;" title="Línea base"></div></div>' +
+      '<div class="num ' + (x.pct <= 0 ? 'verde-txt' : 'rojo-txt') + '">' + formatoPct(x.pct, true) + '</div>' +
+    '</div>';
+  }).join('');
+
+  document.getElementById('avanceBase').innerHTML =
+    '<div class="avance-paises">' + tarjetaPais('Colombia', AREAS_COLOMBIA) + tarjetaPais('México', AREAS_MEXICO) + '</div>' +
+    filasHtml +
+    '<div class="metas-nota">La línea negra de cada barra es la línea base; la barra es el volumen real de las últimas 4 semanas.</div>';
+}
+
+// ------------------------------------------------------------
+// 2. MATRIZ CATEGORÍA × ÁREA — últimas 4 semanas vs. 4 anteriores
+// ------------------------------------------------------------
+function dibujarMatrizCategorias(datos) {
+  const v = ventanas4Semanas();
+  document.getElementById('subMatriz').textContent =
+    'Quejas del ' + v.texto + ' por categoría y área, con variación vs. las 4 semanas anteriores';
+
+  const actual = {}, previo = {}, totalArea = {};
+  AREAS_PRINCIPALES.forEach(function (area) {
+    actual[area] = sumarMapas(filasDiariasEnRango(datos, area, v.inicio, v.fin), 'categorias');
+    previo[area] = sumarMapas(filasDiariasEnRango(datos, area, v.prevInicio, v.prevFin), 'categorias');
+    totalArea[area] = Object.values(actual[area]).reduce(function (a, b) { return a + b; }, 0);
+  });
+
+  const totalCategoria = {};
+  AREAS_PRINCIPALES.forEach(function (area) {
+    Object.keys(actual[area]).forEach(function (c) { totalCategoria[c] = (totalCategoria[c] || 0) + actual[area][c]; });
+  });
+  const categorias = Object.keys(totalCategoria).sort(function (a, b) { return totalCategoria[b] - totalCategoria[a]; });
+  if (categorias.length === 0) {
+    document.getElementById('matrizCategorias').innerHTML = '<div class="sin-datos">Sin quejas en las últimas 4 semanas.</div>';
+    return;
+  }
+  const top = categorias.slice(0, 8);
+  const resto = categorias.slice(8);
+
+  function valor(mapa, cats) {
+    return cats.reduce(function (a, c) { return a + (mapa[c] || 0); }, 0);
+  }
+
+  function celda(area, cats) {
+    const n = valor(actual[area], cats);
+    const p = valor(previo[area], cats);
+    if (n === 0 && p === 0) return '<td style="color:#C8C3D8;">–</td>';
+    const peso = totalArea[area] > 0 ? n / totalArea[area] : 0;
+    const fondo = 'rgba(89, 40, 229, ' + Math.min(0.35, peso * 0.5).toFixed(2) + ')';
+    const texto = 'var(--text-dark)';
+    return '<td style="background:' + fondo + ';"><div class="n" style="color:' + texto + ';">' + n + '</div>' +
+      '<div class="d" style="background:white;border-radius:8px;display:inline-block;padding:0 5px;margin-top:2px;">' + deltaHtml(n - p) + '</div></td>';
+  }
+
+  let html = '<table class="matriz"><thead><tr><th>Categoría</th>' +
+    AREAS_PRINCIPALES.map(function (a) { return '<th>' + NOMBRE_CORTO[a] + '</th>'; }).join('') +
+    '<th>Total</th></tr></thead><tbody>';
+
+  function filaTotalCategoria(cats) {
+    const n = AREAS_PRINCIPALES.reduce(function (a, area) { return a + valor(actual[area], cats); }, 0);
+    const p = AREAS_PRINCIPALES.reduce(function (a, area) { return a + valor(previo[area], cats); }, 0);
+    return '<td><div class="n">' + n + '</div><div class="d">' + deltaHtml(n - p) + '</div></td>';
+  }
+
+  top.forEach(function (c) {
+    html += '<tr><td>' + esc(c) + '</td>' + AREAS_PRINCIPALES.map(function (a) { return celda(a, [c]); }).join('') +
+      filaTotalCategoria([c]) + '</tr>';
+  });
+  if (resto.length > 0) {
+    html += '<tr><td>Resto de categorías (' + resto.length + ')</td>' +
+      AREAS_PRINCIPALES.map(function (a) { return celda(a, resto); }).join('') + filaTotalCategoria(resto) + '</tr>';
+  }
+  html += '<tr class="total"><td>Total</td>' + AREAS_PRINCIPALES.map(function (a) {
+    const n = totalArea[a];
+    const p = Object.values(previo[a]).reduce(function (x, y) { return x + y; }, 0);
+    return '<td><div class="n">' + n + '</div><div class="d">' + deltaHtml(n - p) + '</div></td>';
+  }).join('') + filaTotalCategoria(categorias) + '</tr>';
+  html += '</tbody></table>';
+
+  document.getElementById('matrizCategorias').innerHTML = html;
+}
+
+// ------------------------------------------------------------
+// 3. % SIN COLABORADOR ASIGNADO — por área
+// ------------------------------------------------------------
+function esSinAsignar(nombre) {
+  const n = String(nombre || '').trim().toLowerCase();
+  return n === '' || n.indexOf('sin ') === 0 || n === 'sin asignar';
+}
+
+function pctSinAsignar(filas) {
+  const analistas = sumarMapas(filas, 'analistas');
+  let total = 0, sin = 0;
+  Object.keys(analistas).forEach(function (k) {
+    total += analistas[k];
+    if (esSinAsignar(k)) sin += analistas[k];
+  });
+  return { total: total, sin: sin, pct: total > 0 ? sin / total * 100 : null };
+}
+
+function dibujarSinAsignar(datos) {
+  const v = ventanas4Semanas();
+  document.getElementById('subSinAsignar').textContent =
+    'Del ' + v.texto + ', con variación vs. las 4 semanas anteriores y tendencia semanal de las últimas 16 semanas';
+
+  const lunesFin = lunesUltimaSemanaCompleta();
+
+  let totalGeneral = 0, sinGeneral = 0;
+  const filasHtml = AREAS_PRINCIPALES.map(function (area) {
+    const act = pctSinAsignar(filasDiariasEnRango(datos, area, v.inicio, v.fin));
+    const prev = pctSinAsignar(filasDiariasEnRango(datos, area, v.prevInicio, v.prevFin));
+    totalGeneral += act.total;
+    sinGeneral += act.sin;
+
+    const serie = [];
+    for (let i = 15; i >= 0; i--) {
+      const l = sumarDias(lunesFin, -7 * i);
+      const r = pctSinAsignar(filasDiariasEnRango(datos, area, l, sumarDias(l, 6)));
+      if (r.pct !== null) serie.push(r.pct);
+    }
+
+    let variacion = '<span style="color:var(--gray-muted);">–</span>';
+    if (act.pct !== null && prev.pct !== null) {
+      variacion = deltaHtml(Math.round(act.pct - prev.pct), ' pts');
+    }
+
+    return '<tr>' +
+      '<td>' + esc(etiquetaArea(area)) + '</td>' +
+      '<td class="num">' + act.total + '</td>' +
+      '<td class="num">' + act.sin + '</td>' +
+      '<td class="num" style="font-weight:700;">' + (act.pct === null ? '–' : formatoPct(act.pct)) + '</td>' +
+      '<td class="num">' + variacion + '</td>' +
+      '<td style="width:160px;">' + crearSparklineSvg(serie, colorDeArea(area)) + '</td>' +
+    '</tr>';
+  }).join('');
+
+  const pctGeneral = totalGeneral > 0 ? sinGeneral / totalGeneral * 100 : 0;
+
+  document.getElementById('sinAsignar').innerHTML =
+    '<div class="kpi-mini-grid"><div class="kpi-mini"><div class="t">Las 6 áreas</div>' +
+      '<div class="v">' + formatoPct(pctGeneral) + '</div>' +
+      '<div class="s">' + sinGeneral + ' de ' + totalGeneral + ' quejas sin colaborador</div></div></div>' +
+    '<div class="tabla-scroll"><table class="tabla"><thead><tr>' +
+      '<th>Área</th><th class="num">Quejas</th><th class="num">Sin colaborador</th><th class="num">%</th>' +
+      '<th class="num">vs. 4 sem. ant.</th><th>Tendencia (% semanal)</th>' +
+    '</tr></thead><tbody>' + filasHtml + '</tbody></table></div>';
+}
+
+// ------------------------------------------------------------
+// 4. REINCIDENCIA POR NID — calculada desde los tickets individuales
+// (endpoint getTickets que ya existe en Code.gs; no requiere cambios
+// en Apps Script). Misma clasificación que AlertasDiarias.gs.
+// ------------------------------------------------------------
+function clasificarTicket(t) {
+  const empresa = String(t.empresa || '').toLowerCase();
+  const area = String(t.area_responsable || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (empresa.indexOf('brokers') !== -1) return null;
+  if (area.indexOf('tramites') === -1) return null; // solo áreas de Trámites, igual que el tablero principal
+  const esCo = empresa.indexOf('colombia') !== -1;
+  const esMx = empresa.indexOf('méxico') !== -1 || empresa.indexOf('mexico') !== -1;
+  if (!esCo && !esMx) return null;
+  let sub = null;
+  if (area.indexOf('sellers') !== -1) sub = 'Sellers';
+  else if (area.indexOf('buyers') !== -1) sub = 'Buyers';
+  else if (area.indexOf('inmobiliaria') !== -1) sub = 'Inmobiliaria';
+  if (!sub) return null;
+  if (esCo) return sub === 'Sellers' ? 'Trámites Sellers Colombia' : 'Colombia - ' + sub;
+  return 'México - ' + sub;
+}
+
+function nidValido(nid) {
+  const n = String(nid === undefined || nid === null ? '' : nid).trim();
+  const invalidos = ['', '-', 'na', 'n/a', 'null', 'none', 'undefined', '0', 'sin nid'];
+  return invalidos.indexOf(n.toLowerCase()) === -1 ? n : null;
+}
+
+// Carga los tickets individuales y las correcciones manuales del tablero,
+// aplica las correcciones y alimenta Reincidencia y Tickets por asignar
+async function cargarReincidencia() {
+  let tickets;
+  try {
+    const resp = await fetch(BASE_URL + '?action=getTickets', { cache: 'no-store' });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    tickets = await resp.json();
+  } catch (err) {
+    console.error(err);
+    const msg = 'No se pudieron cargar los tickets. Detalle: ' + err.message;
+    document.getElementById('subReincidencia').textContent = msg;
+    return;
+  }
+
+  let correcciones = {};
+  try {
+    const r = await fetch(BASE_URL + '?action=getCorrections', { cache: 'no-store' });
+    if (r.ok) correcciones = await r.json();
+  } catch (err) {
+    console.warn('No se pudieron cargar las correcciones:', err);
+  }
+
+  tickets.forEach(function (t) {
+    const c = correcciones[String(t.interaccion_id)];
+    if (!c) return;
+    if (c.colaborador) t.nombre_colaborador = c.colaborador;
+    if (c.area) t.area_responsable = c.area;
+  });
+
+  dibujarReincidencia(tickets);
+}
+
+// ------------------------------------------------------------
+// 5. TICKETS POR ASIGNAR — sin colaborador desde el 1 de agosto
+// ------------------------------------------------------------
+const FECHA_INICIO_ASIGNACION = '2026-08-01';
+let porAsignarLista = [];
+let porAsignarFiltro = 'todas';
+
+function colaboradorVacio(nombre) {
+  const n = String(nombre === undefined || nombre === null ? '' : nombre).trim().toLowerCase();
+  return n === '' || n === '-' || n === 'na' || n === 'n/a' || n === 'null' || n.indexOf('sin ') === 0;
+}
+
+function dibujarPorAsignar(tickets) {
+  porAsignarLista = tickets.map(function (t) {
+    const area = clasificarTicket(t);
+    const fecha = String(t.fecha_creacion || '').split('T')[0].split(' ')[0];
+    if (!area || fecha < FECHA_INICIO_ASIGNACION || !colaboradorVacio(t.nombre_colaborador)) return null;
+    return {
+      id: String(t.interaccion_id || ''),
+      fecha: fecha,
+      nid: nidValido(t.nid) || '—',
+      area: area,
+      categoria: t.categoria || 'Sin categoría',
+      subcategoria: t.subcategoria || '',
+      equipo: t.equipo_solucion || '',
+      resumen: t.segundo_resumen_ia || t.primer_resumen_ia || '',
+    };
+  }).filter(Boolean).sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; });
+
+  document.getElementById('subPorAsignar').textContent =
+    porAsignarLista.length + ' quejas sin colaborador desde el ' + fechaCorta(FECHA_INICIO_ASIGNACION) +
+    ' (ya descontadas las que se asignaron en el tablero)';
+  renderPorAsignar();
+}
+
+function renderPorAsignar() {
+  const cont = document.getElementById('porAsignar');
+  if (porAsignarLista.length === 0) {
+    cont.innerHTML = '<div class="sin-datos">No hay tickets pendientes de asignar desde el ' + fechaCorta(FECHA_INICIO_ASIGNACION) + '.</div>';
+    return;
+  }
+
+  const conteo = {};
+  porAsignarLista.forEach(function (x) { conteo[x.area] = (conteo[x.area] || 0) + 1; });
+  const chips = '<div class="chips"><button class="chip ' + (porAsignarFiltro === 'todas' ? 'activo' : '') + '" data-area="todas">Todas (' + porAsignarLista.length + ')</button>' +
+    AREAS_PRINCIPALES.filter(function (a) { return conteo[a]; }).map(function (a) {
+      return '<button class="chip ' + (porAsignarFiltro === a ? 'activo' : '') + '" data-area="' + esc(a) + '">' + NOMBRE_CORTO[a] + ' (' + conteo[a] + ')</button>';
+    }).join('') + '</div>';
+
+  const visibles = porAsignarLista.filter(function (x) { return porAsignarFiltro === 'todas' || x.area === porAsignarFiltro; });
+
+  const tabla = '<div class="tabla-alta"><table class="tabla"><thead><tr>' +
+      '<th>ID ticket</th><th>Fecha</th><th>NID</th><th>Área</th><th>Categoría</th><th>Equipo solución</th><th>Resumen</th>' +
+    '</tr></thead><tbody>' +
+    visibles.map(function (x) {
+      const corto = x.resumen.length > 110 ? x.resumen.slice(0, 110) + '…' : x.resumen;
+      return '<tr><td style="font-weight:700;white-space:nowrap;">' + esc(x.id) + '</td>' +
+        '<td style="white-space:nowrap;">' + fechaCorta(x.fecha) + '</td><td>' + esc(x.nid) + '</td>' +
+        '<td style="white-space:nowrap;">' + NOMBRE_CORTO[x.area] + '</td><td>' + esc(x.categoria) + '</td>' +
+        '<td>' + esc(x.equipo) + '</td><td style="font-size:12px;" title="' + esc(x.resumen) + '">' + esc(corto) + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+
+  cont.innerHTML = chips +
+    '<div style="margin-bottom:10px;"><button class="btn-sec" id="btnCsvPorAsignar">⬇️ Descargar esta lista (CSV)</button></div>' + tabla;
+
+  Array.from(cont.querySelectorAll('.chip')).forEach(function (b) {
+    b.addEventListener('click', function () { porAsignarFiltro = b.dataset.area; renderPorAsignar(); });
+  });
+  document.getElementById('btnCsvPorAsignar').addEventListener('click', function () { exportarPorAsignarCsv(visibles); });
+}
+
+function exportarPorAsignarCsv(lista) {
+  const enc = ['interaccion_id', 'fecha_creacion', 'nid', 'area', 'categoria', 'subcategoria', 'equipo_solucion', 'resumen_ia', 'colaborador_a_asignar'];
+  function celda(v) {
+    const t = String(v === undefined || v === null ? '' : v);
+    return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  }
+  const lineas = [enc.join(',')].concat(lista.map(function (x) {
+    return [x.id, x.fecha, x.nid, x.area, x.categoria, x.subcategoria, x.equipo, x.resumen, ''].map(celda).join(',');
+  }));
+  const blob = new Blob(['\uFEFF' + lineas.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'tickets_por_asignar_' + hoyLocal() + '.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function calcularReincidencia(tickets, desde, hasta) {
+  const porArea = {};
+  AREAS_PRINCIPALES.forEach(function (a) { porArea[a] = {}; });
+  let sinNid = 0, total = 0;
+
+  tickets.forEach(function (t) {
+    const area = clasificarTicket(t);
+    if (!area) return;
+    const fecha = String(t.fecha_creacion || '').split('T')[0].split(' ')[0];
+    if (fecha < desde || fecha > hasta) return;
+    total++;
+    const nid = nidValido(t.nid);
+    if (!nid) { sinNid++; return; }
+    if (!porArea[area][nid]) porArea[area][nid] = [];
+    porArea[area][nid].push({ fecha: fecha, categoria: t.categoria || 'Sin categoría' });
+  });
+
+  const resumen = {};
+  AREAS_PRINCIPALES.forEach(function (area) {
+    const nids = Object.keys(porArea[area]);
+    const reincidentes = nids.filter(function (n) { return porArea[area][n].length >= 2; });
+    const quejasReinc = reincidentes.reduce(function (a, n) { return a + porArea[area][n].length; }, 0);
+    const quejasTot = nids.reduce(function (a, n) { return a + porArea[area][n].length; }, 0);
+    resumen[area] = {
+      nids: nids.length,
+      reincidentes: reincidentes.length,
+      tasa: nids.length > 0 ? reincidentes.length / nids.length * 100 : null,
+      pctVolumen: quejasTot > 0 ? quejasReinc / quejasTot * 100 : null,
+    };
+  });
+  return { porArea: porArea, resumen: resumen, sinNid: sinNid, total: total };
+}
+
+function dibujarReincidencia(tickets) {
+  const hoy = hoyLocal();
+  const hasta = sumarDias(hoy, -1);
+  const desde = sumarDias(hoy, -30);
+  const prevHasta = sumarDias(desde, -1);
+  const prevDesde = sumarDias(desde, -30);
+
+  const act = calcularReincidencia(tickets, desde, hasta);
+  const prev = calcularReincidencia(tickets, prevDesde, prevHasta);
+
+  document.getElementById('subReincidencia').textContent =
+    'Últimos 30 días (' + fechaCorta(desde) + ' – ' + fechaCorta(hasta) + ') vs. los 30 días anteriores' +
+    (act.sinNid > 0 ? ' · ' + act.sinNid + ' de ' + act.total + ' quejas sin NID no se pueden evaluar' : '');
+
+  const tarjetas = AREAS_PRINCIPALES.map(function (area) {
+    const r = act.resumen[area];
+    const p = prev.resumen[area];
+    let variacion = '';
+    if (r.tasa !== null && p.tasa !== null) {
+      variacion = ' · ' + deltaHtml(Math.round(r.tasa - p.tasa), ' pts') + ' vs. 30 días ant.';
+    }
+    return '<div class="kpi-mini">' +
+      '<div class="t">' + esc(etiquetaArea(area)) + '</div>' +
+      '<div class="v" style="color:' + colorDeArea(area) + ';">' + (r.tasa === null ? '–' : formatoPct(r.tasa)) + '</div>' +
+      '<div class="s">' + r.reincidentes + ' de ' + r.nids + ' inmuebles con 2+ quejas' + variacion + '<br>' +
+        (r.pctVolumen === null ? '' : formatoPct(r.pctVolumen) + ' del volumen de quejas del área') + '</div>' +
+    '</div>';
+  }).join('');
+
+  // Lista de reincidentes activos para el cierre de ciclo
+  const lista = [];
+  AREAS_PRINCIPALES.forEach(function (area) {
+    const mapa = act.porArea[area];
+    Object.keys(mapa).forEach(function (nid) {
+      const q = mapa[nid];
+      if (q.length < 2) return;
+      const fechas = q.map(function (x) { return x.fecha; }).sort();
+      const cats = Array.from(new Set(q.map(function (x) { return x.categoria; })));
+      lista.push({ nid: nid, area: area, n: q.length, primera: fechas[0], ultima: fechas[fechas.length - 1], cats: cats });
+    });
+  });
+  lista.sort(function (a, b) { return b.n - a.n || (a.ultima < b.ultima ? 1 : -1); });
+
+  const MAX = 25;
+  const tabla = lista.length === 0
+    ? '<div class="sin-datos">No hay inmuebles reincidentes en los últimos 30 días.</div>'
+    : '<div class="subtitulo-tabla">Inmuebles reincidentes — prioridad de cierre de ciclo (' + lista.length + ')</div>' +
+      '<div class="tabla-scroll"><table class="tabla"><thead><tr>' +
+        '<th>NID</th><th>Área</th><th class="num">Quejas</th><th>Primera</th><th>Última</th><th>Categorías</th>' +
+      '</tr></thead><tbody>' +
+      lista.slice(0, MAX).map(function (x) {
+        return '<tr><td style="font-weight:700;">' + esc(x.nid) + '</td><td>' + esc(NOMBRE_CORTO[x.area]) + '</td>' +
+          '<td class="num" style="font-weight:700;">' + x.n + '</td><td>' + fechaCorta(x.primera) + '</td><td>' + fechaCorta(x.ultima) + '</td>' +
+          '<td style="font-size:12px;">' + x.cats.map(esc).join(', ') + '</td></tr>';
+      }).join('') +
+      '</tbody></table></div>' +
+      (lista.length > MAX ? '<div class="metas-nota">Se muestran los ' + MAX + ' con más quejas. El resto se puede buscar por NID en el tablero principal.</div>' : '');
+
+  // Tendencia mensual de la tasa de reincidencia (últimos 6 meses)
+  const meses = [];
+  let cursor = hasta.slice(0, 7);
+  for (let i = 0; i < 6; i++) {
+    meses.unshift(cursor);
+    const [yy, mm] = cursor.split('-').map(Number);
+    cursor = mm === 1 ? (yy - 1) + '-12' : yy + '-' + String(mm - 1).padStart(2, '0');
+  }
+  const nombresMes = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const porMes = meses.map(function (ym) {
+    const ini = ym + '-01';
+    const [yy, mm] = ym.split('-').map(Number);
+    const finMes = sumarDias((mm === 12 ? (yy + 1) + '-01' : yy + '-' + String(mm + 1).padStart(2, '0')) + '-01', -1);
+    const fin = finMes < hasta ? finMes : hasta;
+    return { ym: ym, parcial: finMes > hasta, r: calcularReincidencia(tickets, ini, fin).resumen };
+  });
+  const tendencia = '<div class="subtitulo-tabla" style="margin-top:18px;">Tendencia mensual — % de inmuebles reincidentes por área</div>' +
+    '<div class="tabla-scroll"><table class="tabla"><thead><tr><th>Área</th>' +
+    porMes.map(function (m) {
+      return '<th class="num">' + nombresMes[parseInt(m.ym.slice(5, 7), 10) - 1] + ' ' + m.ym.slice(2, 4) + (m.parcial ? '*' : '') + '</th>';
+    }).join('') + '</tr></thead><tbody>' +
+    AREAS_PRINCIPALES.map(function (area) {
+      return '<tr><td>' + esc(etiquetaArea(area)) + '</td>' + porMes.map(function (m, i) {
+        const r = m.r[area];
+        if (r.tasa === null) return '<td class="num" style="color:#C8C3D8;">–</td>';
+        let flecha = '';
+        if (i > 0 && porMes[i - 1].r[area].tasa !== null) {
+          const d = Math.round(r.tasa - porMes[i - 1].r[area].tasa);
+          flecha = d < 0 ? ' <span class="verde-txt">▼</span>' : (d > 0 ? ' <span class="rojo-txt">▲</span>' : '');
+        }
+        return '<td class="num" title="' + r.reincidentes + ' de ' + r.nids + ' inmuebles">' + formatoPct(r.tasa) + flecha + '</td>';
+      }).join('') + '</tr>';
+    }).join('') + '</tbody></table></div>' +
+    '<div class="metas-nota">Cada mes se mide por separado: inmuebles con 2 o más quejas dentro del mismo mes y área. * Mes en curso, preliminar.</div>';
+
+  document.getElementById('reincidencia').innerHTML = '<div class="kpi-mini-grid">' + tarjetas + '</div>' + tendencia + tabla;
+}
+
+// ------------------------------------------------------------
+// Exportar todo el histórico crudo a un archivo CSV descargable
+// ------------------------------------------------------------
+function exportarHistoricoCsv() {
+  if (!datosGlobales || datosGlobales.length === 0) {
+    alert('Todavía no hay datos para exportar.');
+    return;
+  }
+
+  const encabezados = ['fecha_registro', 'tipo', 'area', 'total', 'etiqueta_periodo', 'analistas_json', 'categorias_json'];
+  const filas = datosGlobales.map(function (d) {
+    return [
+      d.fecha_registro,
+      d.tipo,
+      d.area,
+      d.total,
+      d.etiqueta_periodo || '',
+      JSON.stringify(d.analistas || {}),
+      JSON.stringify(d.categorias || {}),
+    ];
+  });
+
+  function escaparCelda(valor) {
+    const texto = String(valor === undefined || valor === null ? '' : valor);
+    if (texto.includes(',') || texto.includes('"') || texto.includes('\n')) {
+      return '"' + texto.replace(/"/g, '""') + '"';
+    }
+    return texto;
+  }
+
+  const lineas = [encabezados.join(',')].concat(
+    filas.map(function (fila) { return fila.map(escaparCelda).join(','); })
+  );
+  const csv = '\uFEFF' + lineas.join('\n'); // BOM para que Excel lea bien los acentos
+
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'historico_metricas_habi_' + new Date().toISOString().slice(0, 10) + '.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+document.getElementById('btnExportarCsv').addEventListener('click', exportarHistoricoCsv);
+
+cargarDatos();
+</script>
+
+</body>
+</html>
