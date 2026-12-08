@@ -8,14 +8,24 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+  /* Mismo sistema visual que index.html (rediseño) */
   :root {
-    --violet: #5928E5;
+    --violet: #6A06FA;
     --violet-dark: #3A1A9E;
-    --green: #00C29C;
+    --violet-50: #F4EEFF;
+    --violet-100: #E6D9FE;
+    --green: #0E9F7E;
     --aqua: #66F7DB;
     --text-dark: #1A1033;
-    --gray-muted: #6B6B7A;
-    --bg-light: #FAFAFF;
+    --ink-2: #4A4560;
+    --gray-muted: #8A8699;
+    --line: #E8E5F0;
+    --bg-light: #F6F8FE;
+    --ok: #0E9F7E;   --ok-bg: #E3F6F0;
+    --warn: #C2410C; --warn-bg: #FFF1EC;
+    --alert: #E0583A; --alert-bg: #FFE1D6;
+    --none: #8A8699; --none-bg: #F0EFF4;
+    --shadow: 0 1px 2px rgba(26,16,51,.04), 0 2px 8px rgba(26,16,51,.04);
   }
 
   * { box-sizing: border-box; }
@@ -454,16 +464,80 @@
   .kpi-resumen-card .sparkline-wrap {
     margin-top: 8px;
   }
+
+  /* =================================================================
+     REDISEÑO: mismo sistema visual que index.html
+     ================================================================= */
+  body { background: var(--bg-light); }
+  header.hdr { background: transparent; color: var(--text-dark); max-width: 1100px; margin: 0 auto; padding: 24px 20px 16px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .hdr-brand { display: flex; align-items: center; gap: 14px; }
+  .hero-banner { height: 48px; padding: 0 12px; border-radius: 12px; display: flex; align-items: center; gap: 10px; background: linear-gradient(165deg, #A45BFB 0%, #6A06FA 100%); }
+  .hero-banner img { height: 30px; display: block; }
+  .hero-banner .divider { width: 1px; height: 22px; background: rgba(255,255,255,.45); }
+  .brand-eyebrow { color: var(--violet); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; margin-bottom: 2px; }
+  header.hdr h1 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; color: var(--text-dark); }
+  header.hdr a.hdr-link { background: var(--violet); color: #fff; border-radius: 999px; padding: 8px 16px; font-size: 12.5px; font-weight: 600; }
+  header.hdr a.hdr-link:hover { background: var(--violet-dark); text-decoration: none; }
+  main { padding-top: 22px; }
+  .card { border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+  .card h2 { font-size: 16px; letter-spacing: -.01em; }
+  .card .card-sub { color: var(--gray-muted); }
+  .bloque-titulo h2 { font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
+  .bloque-titulo .num { width: 26px; height: 26px; border-radius: 8px; font-size: 13px; }
+  .meta-card, .mini-card, .avance-pais, .kpi-mini, .kpi-resumen-card, .comparacion-stat { background: #fff; border: 1px solid var(--line); }
+  .meta-card { border-left: 1px solid var(--line); position: relative; overflow: hidden; }
+  .meta-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--none); }
+  .meta-card.verde::before { background: var(--ok); }
+  .meta-card.rojo::before { background: var(--alert); }
+  .meta-card.verde, .meta-card.rojo { border-left-color: var(--line); }
+  .meta-card .nombre-area, .mini-card .t, .avance-pais .pais, .kpi-mini .t, .kpi-resumen-card .nombre-area, .comparacion-stat .pais-label, .subtitulo-tabla, .top-analistas .grupo h3 { color: var(--text-dark); }
+  .meta-card .valor, .avance-pais .pct, .kpi-mini .v, .kpi-resumen-card .numero-grande { font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  .meta-card.verde .estado-pill { background: var(--ok-bg); color: var(--ok); }
+  .meta-card.rojo .estado-pill { background: var(--alert-bg); color: var(--alert); }
+  .verde-txt { color: var(--ok); }
+  .rojo-txt { color: var(--alert); }
+  .mes-row .delta.baja { background: var(--ok-bg); color: var(--ok); }
+  .mes-row .delta.sube { background: var(--alert-bg); color: var(--alert); }
+  .mes-row .delta.igual { background: var(--none-bg); color: var(--gray-muted); }
+  .mes-row, .fila-avance, .matriz td, .tabla td, .top-analistas li { border-bottom-color: var(--line); }
+  .matriz th, .tabla th { border-bottom-color: var(--line); color: var(--gray-muted); }
+  .matriz th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .barra-avance, .comparacion-bar-wrap, .categoria-row .barra-wrap { background: var(--bg-light); }
+  .categoria-row .barra { background: var(--violet); }
+  .categoria-row .cantidad, .top-analistas li .cantidad { color: var(--text-dark); }
+  .filtros button, .chip { border-color: var(--line); font-weight: 600; color: var(--ink-2); }
+  .filtros button.activo, .chip.activo { background: var(--violet); border-color: var(--violet); color: #fff; }
+  .btn-sec { border-radius: 999px; }
+  .metas-nota { color: var(--gray-muted); }
+  .estado.error { color: var(--alert); }
+  /* Números grandes en negro, como en el tablero; el color de área queda solo en gráficas y leyendas */
+  .meta-card .valor, .kpi-mini .v, .mes-row .valores .actual { color: var(--text-dark) !important; }
+  @media (max-width: 640px) {
+    header.hdr { padding: 16px 14px 12px; }
+    .hero-banner { display: none; }
+    header.hdr a.hdr-link { width: 100%; text-align: center; }
+    main { padding: 16px 12px 48px; }
+    .card { padding: 16px; }
+    .fila-avance { grid-template-columns: 1fr 1fr 56px; }
+    .comparacion-grid { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
 
-<header>
-  <div>
-    <h1>📊 Métricas — Tablero de Riesgo</h1>
-    <div class="subtitle">Habi Colombia &amp; Tuhabi México</div>
+<header class="hdr">
+  <div class="hdr-brand">
+    <div class="hero-banner">
+      <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEsAAABTCAYAAADXy/ocAAAOk0lEQVR4nN2ca6xc11XHf2ufM4/7mPuyk+tH/Iwf8a0bY0fErxCaKhQCJR+KIpCQKEraNE0jEA9RJGilIoFEWxUhpKJCLFAb+gEQUgsSDQipVWPqyFAcN20cHCeW7fpxbxz73jtz78w95+zNhzNn5szMec3j+sHfOvKds89ae+111lp77bX3jLz0lDYkwHS0StLjiTCdzLpkkNx3P/zTSQW72YG0/d9rpz0IbALa1tsirbL0q+x4+mxjt/tVUlcDSLGMNt2sonIie0/lZXerpP4sp083TOumL/6GsC6ieNnB2zT9DijGlQaJ3pWR7D1Nvsn8bZ0c31PROYD+Yl4y7+ThSAZXivrcHhvjYGd6KqHDQSKNd3zIk7QHAg6tVBmVFKBTWSZtBlq91CGLMjofMQ0V6BQ36tfmbdOnGwYwMYKG9ZMqrAmeipMpuhfT8ccgYOqyN6XuejaEVgtp/B2YdDu78OcII1UKUFJXkWA0GM9XsgloMmY3g4uW0dztdtPPFJPCNCl+LyLNmTbQp4BYQmnasO2osPEA2AVYqcCl78M7r0DlOuC1WWaKaGkhK0zfOs6ot9EWjiCcwQ8GcTOO37kgAoUS7Ptl2PyTQnEclO0r0GhYuwN2f0h45xV47R8NTpX+3StTWpRul6mzod9BN1l+8jOlaTj0cWH9g6Cs1sdFgZWHkXtg5kkY2yCceNGwdL0uSxzrhunG6TUgVBnkj+DbHXW2pC0NhZLh0LOwbm+nosIQAcuCjQfg4DNCfjTUvanHMwNa+5dpNg0U7XyVMYaka1AYmoCf/i3F9Ixg5Ug3UgE7B/fth6OfhNwwGCMYI76JGSH4h1FglB+TGu0qdEmLWaaNOWrshkjLkrarT4jvVo+8IEzPgJ3vgq34gX/jAeHo88LQpKlH6dZLxGMs/79sGvkG9w2/TNGaA3SDTTB4rXVfBtARs9LrV9k7C4L5kU8I699PNouK6D5XgE0P+R+Pf9mwUjENOQXDkLrEzNhfo2QBUEwVTvOjm8/h6FKbPNk7j1KqCky7YeIDggjkhuCRTwkbfkKwurGoDma+hW1+WDj0McHOK4S66+GxYfg/yKk5hCrCEiX7PBO5Hyay7CX8RFjWYOLU8BQcfV6xcb/4wbxfiG+Z2x8VxILvfcVQXai7IU7ro+Ih4g005hpj4gN8PxiehMPPKjbsG5CiQlAWbD0EB5+B4hhoY3Fl6TE8PdQI+BVnA/Mru/ruq10nHZYV69d1F03TY34Ejj4vbNgnWF3XNLLBysHWI4IoOP5lRbm6lddvforpoVdxdImry4epeRMddMll5ahxN++J9JTBxweekTVw+Dlh/YPS3azXLeoxbMtBwXiKEy9azJd3suhswRiFJocxFt1nXqk1+AFAoFjyE8j79q+yooIuBeyib2FaW5w4JqxU7IFlppFl5dgZMNbi2gtovlsceU6x5VDd9VZZUeG+c0W4/1Hfwo5/xUM73W7fhV0wpawc355txIUSHP6EYuuRwQfzTBA/0d31uKC14tVj2l98Rz2YYUxJYanrmBWeAIrjcOgZYdvtUlRDKL9ysftxhfGE/3rJUCu3PdCGXmb8nmvwdgEOf9xi66HVm/W6hZXzLQyBE8cMbi1oGUwg66meVSgJj3xSsflhwSpwy2JUKupBf+djvkCtCotHVh10ZxMCxZLw8EcVWw4q7GJqofSWQ8SvUOx8TPAc+O+vG2plXxlxSsm8FZZVqyKClRMOPW1x/6O+Rd1pigoQKGzPz/kCvvq3Bs9J31f0S+BxlV6wW6s0MSU0AXsIjnxMseOxW5se9IogD5v5ecHzhJNf1XiRaUUI7Y3GNCxCALvZHs8lPwwP/5pi1+PKL7PcJZB6WvHgkwpvBb7/9xpnucsYbUxjc06FSmj1S7VcKMW2Ixa7f8a6Y2a9rlBPmt//pGLD3t5CR6Cj1LJyYdQw84QiV+SOd71YiO8d+z5iNer5WUvL4StVWev2CJOb/RX+3QxRcM8OYe32ziAeIG2uS1XB9B7BLvQk3x0HuwhrtkW1BHua7fsPrVdq6jA8ReJSpmXHeMBuOmjeyoLiuERYUHhvNB6pIVtUPJ9a1eP6tVq9O2HtugKFwmD8tTzvsHDTBQy5gmLtdLFvhYkCUVHKgixLor62798+U+FLf/AG2vMD5u9/cYYd7yuhVH+jMhq++605/umrF9GeYfueUX7vT2fI5QfxIvrYCktVVkKz5xlcx+C5prFLPAgYDK5ncB1d5w/9nlBs4d+joBleVTxjf8b0B6J1U2HB3/F0TZrkZ+rb88Y0tu21l8w7fTiraFndsK4ue5x5bYF33iyzftMQ2/eMMjGVb8QarQ3lBZcrF5Y5+8NFxqdy7NhTws4pygv+dtZIyWbtutbpV3uGd2drXDy3xLXLVbbtGmHT9hHGJ3MoS9DacPVSFWfFP/gwsSbP2GQuMsYZeresgR05EoF//vqPufj2Ep6rsSxh6t4Cv/MnD3DPuiIGmLta48XPv8WFt5ZwHI2IMDZhs+beApfOLyHAQz81xdO/fX8L79nLNb7w6Tcoz7t4nsHOCVNrCzz9u9vZ+b4Snms49sW3uHJhGaPhw796H088tT65mhB1PCsFKnCduKsbvHl6gcqCQ21Zs1TxuHppmW987RLaGGpVj2NfOMebP1ikUnapVTXVZZfZKzXOnF6gvOBSLrvUlnULTxFYnHd492qN5YrLSk2zXPG4fGGJl/7iPAs3XbSGyqLH4rzLwrzLStVL2ELwzzxoE1ymHhJIvVRcAtaLwkrjNo8+cS/3biwC4LmG0ydvUl32OPdGmfNny2jPoBTM7B/jqWe2cODIJJYVrOwl8i2LwLbdo3zk1zfx0NFJ/+CbgUvnl3jl5VnCZtL9PJx9gLbXdtpfEWymdmdWWht+5bmtPHR0ilPfe4+/+vw5tGdYKntcv7bC8X+fo1b1rWbqngLPfnoH45N5Fhcc/uiF17k+G1PSNDA1XeA3PrebsQkbp2b43AunuXKpiutozp+toHU7UbzK/BpCbylIc23oy+WbZehzVs1bljC9scjQiMXYZK5hLcYYjDZUlz1MfVDDozZjk3nyRcVIyWZ8TXzdxwCTa/IMj1oUihYjJYvpjUN+2cRAdclDe1282MANu7yMMajwB2MMmtariwNGWJZ/ZlREOmaiyal8YzG+cNPhysVlXNcwe7nG9avxhXIB3r1W48fnl3BWNHNXa1x8u9JoHxq2UNbql0NazjoYTGrZtR8c+uBavvOtWTzXo7zg8OefPcOe/eOcObVApezGE9YD/J/94ZvsOzjBxXNLzN9wMMa35m0PjPrHwzOir9QhzCVsRw2GWfmm6Hn95iEeeHCMUydu4DqGuSs13r062yRPoPdcQ3ne4fi/zbVMONt2j3DwA2uana+ygcXmWcH9JEe0LGF4xMJ1FKJorAmVJQyP2Ni2plBUKOU/99Hf3EZpIsepE++xVPawLGHHTImxCZsfnJz3TwoW/Ak6l/NpPNewddcouYLizGvzuI4hl1fs3lvil57ezOSaPI5jKA5bDI/YGA25fFJ+1fuRKvnjIzcSKX/xM8Ps/dl85JtfqWlqyx6e588xI2M2lq1wVkL3lTBashuZdkCzOO+SLyhK4zZa+9YDYOd9RVeXPZyqnwfZOYVSUFl0qS57jIzlKA4p8gUL2xa0Z6gs+gkrQHHYnww6v+wJr/7dCt/+y1rXX3KCPjP4XF5h2dJwVVUP8Llc6L74Fucf1xaKQxb5gmJ0zN8isqzWfE5U/SxqUZEvKDD1e0C+aPmzkgiqXm4Bn/9wqXmCJuARBWP8GT9rAhlWavwpmoC5JrY2Fiig474CKyaANGhCdFFPRpV5bBXzdIwcHTDdB/fWfcMO4taktPKexmju+ho8+C9+ab73mGV30rXeuPwjF881KPtu3dppwnUMc2+7KRsWrSts3wvr7p62u3PpdZfrFzrWE3clZt/yuHbWSykahNfI4B9599tTlVW+rjn1L1V0Qt54N8Bz4OQ/rFC5YWKVFX11sW/oOYbXX67xxrdrjbXd3Qaj4fS/1jj7nyt4Tu9H2VN3d7Q2LM0bXv5ShVrFsPdDBXLFzrXfnQijYWXZ8D/frPHdv6lSK8eXpLMoTD57YDaTWpUFhRFh59E8+36hyJrNFoURaeQ6dxK055/JmjvvceqbK7xz0mFl2aC9ZLqoRDWsRPnM/mvdFBawLCiMKoqjgl0Ib+tL2/+R5G3NJtwyMBgPnBrUKoZaxQ8lnbI0+8xaW0nN4ANtBzssrgb3hkflRmt7FmVFwRjT09KjQzY6LSPuPvgKSmqPQuq371un1BZRQwKF27pP+LpJEsMDSzql1w3/zAG+22S2yThMGG8dvVpNev+DRxTvQH6RDAdD+uno/wPazpSuLnTnbgKQPPOE3+adAq314H/XISuS+g2C/p1mrbYXqsgKpP4qx63C7VZUp1VLs0TTEK0PGZvbZyAROdTtc6o2t86Q3kW9K1v1+QJFpK4k06Is0yaJ1IW8PQrzpeoIn0FlNWOMbO5IZ0CUm5qQZRqI/QmUmGJr5p79vgej6jilpLl+R4BvK3117DJFDTqruvsy4gFaZc+V0sANGy4UkshE/BKOdN5qoV+VsNyw3uTadtryp1/Y7T/9Fjsb1vvVCQKs1vwVDDr2Z+qiFhXQUHLWVWtYyVGKtoOYFzTFBXxj/F93MQm5xerUEKi/wQSuaRaU0YWT1p3QNhsmMQzysNVIf4KZM3Zy0PX+Jfo0RjMExAhXn7Hjxpc1v2xZ7qxmGpj2IgKHac36gim9/jEuXqYZVnsu2d6/CW9RxKMzdchiOqHv4GVF0grBSJCj1S2sQRMepGBu81qxcyHdzc8mddmZifyd0eb7MW2W01BaPaMN7+FFCRIneWxJLnS/ve92EuEWVB0CmHrO1p7ZtyOptXMTtE6ToqyAKu7lJr30MO9b+HXLLHbYm5sFMctLmPX6LRL49Ld7eX8X4f8AzQk4b9RAkboAAAAASUVORK5CYII=" alt="Logo Habi">
+      <div class="divider"></div>
+      <img src="data:image/png;base64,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" alt="Logo Tu Habi">
+    </div>
+    <div>
+      <div class="brand-eyebrow">Tablero Operativo de Riesgo · Trámites</div>
+      <h1>Métricas</h1>
+    </div>
   </div>
-  <a href="./index.html">← Volver al tablero</a>
+  <a class="hdr-link" href="./index.html">← Volver al tablero</a>
 </header>
 
 <main>
@@ -518,7 +592,7 @@
       <h2>Tendencia semanal por área</h2>
       <div class="card-sub" id="subSemanalAreas">Últimas 16 semanas completas, cada área contra su meta</div>
       <div class="mini-grid" id="semanalPorArea"></div>
-      <div class="metas-nota">Barra verde = semana en meta; roja = por encima; gris = área sin meta. La línea punteada es la meta vigente. En México cada barra es la suma de las últimas 4 semanas, igual que su meta.</div>
+      <div class="metas-nota">Barra verde = semana en meta; coral = por encima (entre más oscura, más arriba de la meta); gris = área sin meta. La línea punteada es la meta vigente. En México cada barra es la suma de las últimas 4 semanas, igual que su meta.</div>
     </div>
 
     <div class="card">
@@ -556,13 +630,13 @@
 const BASE_URL = 'https://script.google.com/macros/s/AKfycbwMFgpkJtXR4JQwJe211DyTrMir3UsUO6IDcSGqCGqkP2MkXe4BHzqoLpD7soeMBWUy/exec';
 
 const COLORES_AREA = {
-  'Trámites Sellers Colombia': '#5928E5',
-  'Colombia - Buyers': '#00C29C',
-  'Colombia - Inmobiliaria': '#1A1033',
-  'México - Sellers': '#8A3FFC',
-  'México - Buyers': '#2E86DE',
-  'México - Inmobiliaria': '#B8860B',
-  'Trámites Buyers e Inmobiliaria Colombia': '#0E7C6B',
+  'Trámites Sellers Colombia': '#6A06FA',
+  'Colombia - Buyers': '#2F80ED',
+  'Colombia - Inmobiliaria': '#0098B3',
+  'México - Sellers': '#C2187A',
+  'México - Buyers': '#D98A00',
+  'México - Inmobiliaria': '#7B5E3B',
+  'Trámites Buyers e Inmobiliaria Colombia': '#1F5FAD',
   'Trámites México (todo)': '#6B6B7A',
 };
 
@@ -777,9 +851,9 @@ function crearSvgLineChart(fechas, series, metaValor, usarPromedio) {
   if (metaValor) {
     const metaY = yPos(metaValor);
     svg += '<line x1="' + margin.left + '" y1="' + metaY + '" x2="' + (margin.left + innerW) + '" y2="' + metaY +
-      '" stroke="#B8860B" stroke-width="1.5" stroke-dasharray="6,4" />';
+      '" stroke="#8A8699" stroke-width="1.5" stroke-dasharray="6,4" />';
     svg += '<text x="' + (margin.left + innerW - 4) + '" y="' + (metaY - 6) +
-      '" text-anchor="end" font-size="11" fill="#B8860B" font-weight="bold">Meta: ' + metaValor + '</text>';
+      '" text-anchor="end" font-size="11" fill="#4A4560" font-weight="bold">Meta: ' + metaValor + '</text>';
   }
 
   const maxEtiquetas = 7;
@@ -874,9 +948,9 @@ function crearSvgBarChart(fechas, series, metaValor) {
   if (metaValor) {
     const metaY = yPos(metaValor);
     svg += '<line x1="' + margin.left + '" y1="' + metaY + '" x2="' + (margin.left + innerW) + '" y2="' + metaY +
-      '" stroke="#B8860B" stroke-width="1.5" stroke-dasharray="6,4" />';
+      '" stroke="#8A8699" stroke-width="1.5" stroke-dasharray="6,4" />';
     svg += '<text x="' + (margin.left + innerW - 4) + '" y="' + (metaY - 6) +
-      '" text-anchor="end" font-size="11" fill="#B8860B" font-weight="bold">Meta: ' + metaValor + '</text>';
+      '" text-anchor="end" font-size="11" fill="#4A4560" font-weight="bold">Meta: ' + metaValor + '</text>';
   }
 
   for (let i = 0; i < n; i++) {
@@ -1107,7 +1181,7 @@ function crearMiniBarras(valores, etiquetas, meta, color) {
       '<text x="' + (padL - 4) + '" y="' + (y(g) + 3) + '" font-size="8" text-anchor="end" fill="#8A8799">' + g + '</text>';
   });
   valores.forEach(function (v, i) {
-    const c = meta === null ? '#B9B5C9' : (v <= meta ? '#00A884' : '#D64545');
+    const c = meta === null ? '#C9C5D6' : (v <= meta ? '#9FDCC9' : (v / meta - 1 <= 0.25 ? '#FFC9B6' : v / meta - 1 <= 0.5 ? '#FFB39C' : v / meta - 1 <= 1 ? '#F59478' : '#E0583A'));
     const x = padL + i * ancho + ancho * 0.15;
     svg += '<rect x="' + x + '" y="' + y(v) + '" width="' + (ancho * 0.7) + '" height="' + Math.max(0, H - padB - y(v)) + '" rx="2" fill="' + c + '"><title>' + etiquetas[i] + ': ' + v + '</title></rect>';
     if (i % 4 === 0 || i === n - 1) {
@@ -1493,7 +1567,7 @@ function dibujarAvanceBase(datos) {
     const escala = x.base * 1.6;
     const ancho = Math.min(100, (x.actual / escala) * 100);
     const posBase = (x.base / escala) * 100;
-    const color = x.pct <= 0 ? '#00A884' : '#D64545';
+    const color = x.pct <= 0 ? '#0E9F7E' : '#E0583A';
     return '<div class="fila-avance">' +
       '<div>' + esc(etiquetaArea(x.area)) + '<br><span style="font-size:11px;color:var(--gray-muted);">' + x.actual + ' vs. base ' + x.base + '</span></div>' +
       '<div class="barra-avance"><div class="real" style="width:' + ancho + '%;background:' + color + ';"></div>' +
@@ -1544,7 +1618,7 @@ function dibujarMatrizCategorias(datos) {
     const p = valor(previo[area], cats);
     if (n === 0 && p === 0) return '<td style="color:#C8C3D8;">–</td>';
     const peso = totalArea[area] > 0 ? n / totalArea[area] : 0;
-    const fondo = 'rgba(89, 40, 229, ' + Math.min(0.35, peso * 0.5).toFixed(2) + ')';
+    const fondo = 'rgba(106, 6, 250, ' + Math.min(0.28, peso * 0.45).toFixed(2) + ')';
     const texto = 'var(--text-dark)';
     return '<td style="background:' + fondo + ';"><div class="n" style="color:' + texto + ';">' + n + '</div>' +
       '<div class="d" style="background:white;border-radius:8px;display:inline-block;padding:0 5px;margin-top:2px;">' + deltaHtml(n - p) + '</div></td>';
