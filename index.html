@@ -241,6 +241,137 @@
   }
   .hero-banner img{height:58px;display:block;}
   .hero-banner .divider{width:1px;height:42px;background:rgba(255,255,255,.45);}
+
+  /* =================================================================
+     REDISEÑO — "Dónde atacar" (vuelta 1). Clases con prefijo da- para
+     no chocar con los estilos existentes.
+     ================================================================= */
+  :root{
+    --ink-2:#4A4560; --ink-3:#8A8699; --line:#E8E5F0; --violet-50:#F4EEFF; --violet-100:#E6D9FE;
+    --ok:#0E9F7E;   --ok-bg:#E3F6F0;
+    --warn:#C77700; --warn-bg:#FFF3DC;
+    --alert:#D93A40;--alert-bg:#FDE9EA;
+    --none:#8A8699; --none-bg:#F0EFF4;
+    --da-shadow:0 1px 2px rgba(26,16,51,.04), 0 2px 8px rgba(26,16,51,.04);
+  }
+  section{margin-bottom:30px;}
+  .da-num{font-variant-numeric:tabular-nums;}
+  .da-title{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 12px;flex-wrap:wrap;}
+  .da-title h2{font-size:16px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:8px;}
+  .da-title .da-hint{font-size:12px;color:var(--ink-3);}
+  .da-info{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;border:1px solid var(--line);color:var(--ink-3);font-size:10px;font-weight:700;cursor:help;background:var(--surface);}
+  .da-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--da-shadow);}
+  .da-sub{color:var(--ink-3);font-size:13px;margin:-8px 0 18px;}
+
+  /* 1. Franja de estado */
+  .da-strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;}
+  .da-strip.n3{grid-template-columns:repeat(3,minmax(0,1fr));}
+  .da-tile{padding:14px 14px 10px;cursor:pointer;transition:border-color .15s, transform .15s;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--da-shadow);}
+  .da-tile:hover{border-color:var(--violet-100);transform:translateY(-1px);}
+  .da-tile.sel{border-color:var(--violet);box-shadow:0 0 0 3px var(--violet-50);}
+  .da-tile .t-pais{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);}
+  .da-tile .t-area{font-size:13px;font-weight:700;margin-top:2px;}
+  .da-tile .t-row{display:flex;align-items:baseline;gap:6px;margin-top:10px;}
+  .da-tile .t-n{font-size:32px;font-weight:800;letter-spacing:-.03em;line-height:1;}
+  .da-tile .t-meta{font-size:12px;color:var(--ink-3);font-weight:600;}
+  .da-tile .t-bar{height:4px;border-radius:4px;background:var(--line);margin-top:10px;overflow:hidden;}
+  .da-tile .t-bar i{display:block;height:100%;border-radius:4px;}
+  .da-tile .t-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:8px;}
+  .da-tile .t-notif{margin-top:8px;width:100%;font-size:11.5px;padding:5px 8px;}
+  .da-pill{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap;}
+  .da-pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;}
+  .da-pill.ok{background:var(--ok-bg);color:var(--ok);}
+  .da-pill.warn{background:var(--warn-bg);color:var(--warn);}
+  .da-pill.alert{background:var(--alert-bg);color:var(--alert);}
+  .da-pill.none{background:var(--none-bg);color:var(--none);}
+  .da-delta{font-size:11.5px;font-weight:700;white-space:nowrap;}
+  .da-delta.up{color:var(--alert);} .da-delta.down{color:var(--ok);} .da-delta.flat{color:var(--ink-3);}
+  .da-spark{display:block;width:100%;height:34px;margin-top:8px;}
+
+  /* 2. Dónde atacar + casos sensibles */
+  .da-main{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px;}
+  .da-focos{padding:6px 0;}
+  .da-foco{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:14px;align-items:start;padding:16px 20px;border-bottom:1px solid var(--line);}
+  .da-foco:last-child{border-bottom:0;}
+  .da-rank{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font-weight:800;font-size:14px;background:var(--violet-50);color:var(--violet);}
+  .da-foco.top .da-rank{background:var(--alert);color:#fff;}
+  .da-where{font-size:11.5px;font-weight:700;color:var(--ink-3);text-transform:uppercase;letter-spacing:.06em;}
+  .da-what{font-size:16px;font-weight:700;margin-top:2px;letter-spacing:-.01em;}
+  .da-what span{color:var(--ink-3);font-weight:600;}
+  .da-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+  .da-chip{font-size:11.5px;font-weight:600;padding:4px 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line);color:var(--ink-2);white-space:nowrap;}
+  .da-chip.hot{background:var(--alert-bg);border-color:transparent;color:var(--alert);}
+  .da-chip.person{background:var(--violet-50);border-color:transparent;color:var(--violet);cursor:pointer;}
+  .da-fnum{text-align:right;min-width:90px;}
+  .da-fnum .n{font-size:28px;font-weight:800;letter-spacing:-.03em;line-height:1;}
+  .da-fnum .l{font-size:11px;color:var(--ink-3);font-weight:600;}
+  .da-fnum .da-delta{display:block;margin-top:4px;}
+  .da-fnum button{margin-top:10px;border:0;background:transparent;color:var(--violet);font-weight:700;font-size:12px;padding:0;}
+  .da-empty{padding:28px 20px;color:var(--ink-3);text-align:center;font-size:13px;}
+  .da-side{display:flex;flex-direction:column;gap:20px;}
+  .da-side .da-card{padding:16px 18px;}
+  .da-mini{font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;}
+  .da-mini .big{font-size:22px;font-weight:800;}
+  .da-row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:12.5px;}
+  .da-row:first-of-type{border-top:0;}
+  .da-row .muted{color:var(--ink-3);font-size:11.5px;}
+
+  /* Ranking: botón "Solo en riesgo" */
+  .da-toggle{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:600;color:var(--ink-2);}
+  .da-toggle[aria-pressed="true"]{background:var(--alert-bg);border-color:transparent;color:var(--alert);}
+
+  /* 3. Mapa de calor */
+  .da-heat-card{padding:16px 18px;overflow-x:auto;}
+  table.da-heat{border-collapse:separate;border-spacing:4px;min-width:720px;width:100%;background:none;border:0;box-shadow:none;}
+  table.da-heat th{font-size:11px;font-weight:600;color:var(--ink-3);text-align:center;padding:2px 0 6px;white-space:nowrap;text-transform:none;letter-spacing:0;border:0;}
+  table.da-heat th.row{text-align:left;font-size:12.5px;color:var(--text);font-weight:700;padding-right:10px;width:210px;}
+  table.da-heat th.row small{display:block;color:var(--ink-3);font-weight:600;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;}
+  table.da-heat td{height:38px;border-radius:8px;text-align:center;font-size:13px;font-weight:700;min-width:46px;padding:0;border:0;}
+  table.da-heat tr:hover{background:none;}
+  td.h-ok{background:var(--ok-bg);color:var(--ok);}
+  td.h-warn{background:var(--warn-bg);color:var(--warn);}
+  td.h-alert{background:var(--alert);color:#fff;}
+  td.h-none{background:var(--none-bg);color:var(--none);}
+  td.h-cur{outline:2px dashed var(--line);outline-offset:-2px;opacity:.75;}
+  .da-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--ink-3);margin-top:10px;}
+  .da-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;}
+
+  /* Panel de detalle */
+  .da-drawer-bg{position:fixed;inset:0;background:rgba(26,16,51,.28);opacity:0;pointer-events:none;transition:opacity .2s;z-index:70;}
+  .da-drawer{position:fixed;top:0;right:0;height:100%;width:min(560px,100%);background:var(--surface);z-index:71;transform:translateX(100%);transition:transform .25s;display:flex;flex-direction:column;}
+  .da-drawer.open{transform:none;} .da-drawer-bg.open{opacity:1;pointer-events:auto;}
+  .da-drawer .d-head{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;align-items:flex-start;}
+  .da-drawer .d-head button{border:0;background:var(--bg);width:32px;height:32px;border-radius:50%;font-size:16px;flex:none;}
+  .da-drawer .d-body{padding:12px 20px 24px;overflow:auto;}
+  .da-drawer h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-3);margin:18px 0 6px;}
+  .da-bar{display:grid;grid-template-columns:minmax(0,1fr) 120px 30px;gap:10px;align-items:center;padding:6px 0;font-size:12.5px;}
+  .da-bar .b{height:8px;background:var(--bg);border-radius:6px;overflow:hidden;} .da-bar .b i{display:block;height:100%;background:var(--violet);border-radius:6px;}
+  .da-tk{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;font-size:12.5px;}
+  .da-tk .h{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:12px;}
+  .da-tk p{color:var(--ink-2);margin-top:4px;}
+
+  @media (max-width:1180px){
+    .da-strip, .da-strip.n3{grid-template-columns:repeat(3,minmax(0,1fr));}
+    .da-main{grid-template-columns:1fr;}
+    .da-side{display:grid;grid-template-columns:1fr 1fr;}
+  }
+  @media (max-width:640px){
+    body{padding:14px;}
+    .da-strip, .da-strip.n3{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+    .da-tile .t-n{font-size:26px;}
+    .da-side{grid-template-columns:1fr;}
+    .da-foco{grid-template-columns:28px minmax(0,1fr);padding:14px;gap:10px;}
+    .da-rank{width:28px;height:28px;font-size:13px;}
+    .da-fnum{grid-column:2;text-align:left;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;}
+    .da-fnum .n{font-size:22px;}
+    .da-fnum button{margin:0 0 0 auto;}
+    .da-what{font-size:15px;}
+    .da-title .da-hint{display:none;}
+    table.da-heat th.row{width:150px;}
+    .hero-banner{height:72px;} .hero-banner img{height:42px;}
+    .filters select{flex:1 1 45%;}
+    table{display:block;overflow-x:auto;}
+  }
 </style>
 </head>
 <body>
@@ -326,7 +457,7 @@
     <button class="ghost" id="btnDiccionario">🗂️ Diccionario de nombres</button>
     <div style="position:relative; display:inline-block;">
       <button class="ghost" id="btnMoreOptions">⚙️ Más opciones</button>
-      <div id="moreOptionsMenu" style="display:none; position:absolute; top:110%; left:0; z-index:40; background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:8px; display:flex; flex-direction:column; gap:6px; min-width:220px; box-shadow:0 8px 24px rgba(106,6,250,.18);">
+      <div id="moreOptionsMenu" style="display:none; position:absolute; top:110%; left:0; z-index:40; background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:8px; flex-direction:column; gap:6px; min-width:220px; box-shadow:0 8px 24px rgba(106,6,250,.18);">
         <button class="ghost" id="btnImport" style="text-align:left;">📥 Importar datos</button>
         <button class="ghost" id="btnClearCache" style="text-align:left;" title="Borra los tickets guardados en este navegador y vuelve a los datos demo">🗑️ Borrar datos guardados</button>
         <button class="ghost" id="btnTestChat" style="text-align:left;">🔔 Probar notificación Chat</button>
@@ -336,7 +467,42 @@
   </div>
 </header>
 
-<section class="kpi-bar">
+<!-- ============================================================ -->
+<!-- REDISEÑO (vuelta 1): "Dónde atacar". Solo dibuja; las cifras  -->
+<!-- salen de applyFilters, umbralArea y umbralAnalista.           -->
+<!-- ============================================================ -->
+<section id="dondeAtacar">
+  <div class="da-sub" id="daSubtitulo"></div>
+  <div class="da-title">
+    <h2>Estado de las áreas <span class="da-info" title="Quejas del periodo contra la meta del área. Flecha: cambio contra el mismo tramo del periodo anterior. Línea: últimas 8 semanas; la punteada es la meta semanal. Rojo solo para las 2 áreas fuera de meta con más prioridad; ámbar = fuera de meta. Clic en un área para ver sus colaboradores en el ranking.">i</span></h2>
+    <span class="da-hint" id="daHintEstado"></span>
+  </div>
+  <div class="da-strip" id="daStrip"></div>
+</section>
+
+<section class="da-main">
+  <div>
+    <div class="da-title">
+      <h2>Dónde atacar <span class="da-info" title="Orden por prioridad: quejas de la categoría × qué tan arriba de su meta está el área × cuánto creció contra el periodo anterior × qué tanto concentra del área, más reincidencia (mismo NID) y derechos de petición.">i</span></h2>
+      <span class="da-hint" id="daHintFocos"></span>
+    </div>
+    <div class="da-card da-focos" id="daFocos"></div>
+  </div>
+  <aside class="da-side">
+    <div>
+      <div class="da-title"><h2>Casos sensibles</h2></div>
+      <div class="da-card" id="daDP"></div>
+    </div>
+    <div>
+      <div class="da-title"><h2>Reincidencia <span class="da-info" title="Mismo NID con 2 o más quejas en las últimas 8 semanas, con los filtros de marca, área, cliente y proceso.">i</span></h2></div>
+      <div class="da-card" id="daReinc"></div>
+    </div>
+  </aside>
+</section>
+
+<!-- Rediseño: estas tarjetas y las de "Riesgo agregado por área" quedan ocultas en esta vuelta;
+     se siguen calculando para comparar números y se quitan cuando el diseño nuevo quede aprobado. -->
+<section class="kpi-bar" style="display:none;">
   <div class="kpi-card kpi-violet">
     <div class="kpi-num" id="kpiTotal">0</div>
     <div class="kpi-lbl">Total Tickets (Todos los estados)</div>
@@ -355,7 +521,7 @@
   </div>
 </section>
 
-<section>
+<section style="display:none;">
   <div class="section-title"><h2>Riesgo Agregado por Área</h2><span class="count-chip" id="areaCount">0 áreas</span></div>
   <div class="section-hint">Haz clic en una tarjeta para ver los colaboradores de esa área en el ranking. Vuelve a hacer clic para quitar el filtro.</div>
   <div class="area-grid" id="areaGrid"></div>
@@ -363,7 +529,7 @@
 </section>
 
 <section>
-  <div class="section-title"><h2 id="rankingTitle">Ranking de Colaboradores (Top 10)</h2><span class="count-chip" id="analystCount">0 colaboradores</span><button class="small ghost" id="btnClearAreaFilter" style="display:none;">✕ Ver todas las áreas</button></div>
+  <div class="section-title"><h2 id="rankingTitle">Ranking de Colaboradores (Top 10)</h2><span class="count-chip" id="analystCount">0 colaboradores</span><button class="small ghost" id="btnClearAreaFilter" style="display:none;">✕ Ver todas las áreas</button><button class="da-toggle" id="btnSoloRiesgo" aria-pressed="false" style="margin-left:auto;">Solo en riesgo</button></div>
   <div class="section-hint" id="rankingHint">Ordenado por volumen de quejas en el periodo. Rojo = más de 5 quejas por semana.</div>
   <table>
     <thead><tr>
@@ -373,6 +539,23 @@
   </table>
   <div id="apoyoNote"></div>
   <div id="collabDrilldown"></div>
+</section>
+
+<section id="daHeatSection">
+  <div class="da-title">
+    <h2>Cumplimiento semanal del trimestre <span class="da-info" title="Quejas por semana contra la meta semanal del área (la misma que usa el tablero con 'Semana anterior'). Verde: en meta. Ámbar: hasta 25% arriba. Rojo: más de 25% arriba. Gris: sin meta. La última columna es la semana en curso.">i</span></h2>
+    <span class="da-hint" id="daHintHeat"></span>
+  </div>
+  <div class="da-card da-heat-card">
+    <table class="da-heat" id="daHeat"></table>
+    <div class="da-legend">
+      <span><i style="background:var(--ok-bg);border:1px solid var(--ok)"></i>En meta</span>
+      <span><i style="background:var(--warn-bg);border:1px solid var(--warn)"></i>Hasta 25% arriba</span>
+      <span><i style="background:var(--alert)"></i>Más de 25% arriba</span>
+      <span><i style="background:var(--none-bg)"></i>Sin meta</span>
+      <span><i style="outline:2px dashed var(--line);background:#fff"></i>Semana en curso</span>
+    </div>
+  </div>
 </section>
 
 <section id="seccionPorAsignar" style="display:none;">
@@ -496,6 +679,13 @@
     </div>
   </div>
 </div>
+
+<!-- Rediseño: panel lateral de detalle -->
+<div class="da-drawer-bg" id="daDrawerBg"></div>
+<aside class="da-drawer" id="daDrawer" aria-hidden="true">
+  <div class="d-head"><div><div style="font-size:11.5px;color:var(--ink-3);font-weight:600" id="daDCrumbs"></div><h2 id="daDTitle" style="font-size:18px;margin-top:2px;"></h2></div><button id="daDClose" aria-label="Cerrar">✕</button></div>
+  <div class="d-body" id="daDBody"></div>
+</aside>
 
 <div class="toast" id="toast">Copiado al portapapeles</div>
 
@@ -1477,6 +1667,7 @@ function renderAll(){
   renderAnalysts();
   renderPorAsignar();
   renderPqr();
+  renderDondeAtacar();
 }
 
 // ---------------------------------------------------------------
@@ -1928,6 +2119,294 @@ document.getElementById("btnSave").addEventListener("click", ()=>{
   ["f_colaborador","f_id","f_nid","f_categoria","f_subcategoria","f_desc"].forEach(id=> document.getElementById(id).value="");
   renderAll();
 });
+
+
+// ---------------------------------------------------------------
+// REDISEÑO (vuelta 1): "DÓNDE ATACAR"
+// Solo dibuja. Las cifras del periodo salen de applyFilters(TICKETS) y
+// umbralArea(), igual que las tarjetas de área de siempre. Para periodos de
+// comparación (semana pasada, semanas del trimestre) se llama a la misma
+// applyFilters con un rango de fechas, y luego se restauran los filtros.
+// ---------------------------------------------------------------
+const DA_AREAS = [
+  {marca:"Habi Colombia", area:"Trámites Sellers",      pais:"Colombia"},
+  {marca:"Habi Colombia", area:"Trámites Buyers",       pais:"Colombia"},
+  {marca:"Habi Colombia", area:"Trámites Inmobiliaria", pais:"Colombia"},
+  {marca:"Tuhabi México", area:"Trámites Sellers",      pais:"México"},
+  {marca:"Tuhabi México", area:"Trámites Buyers",       pais:"México"},
+  {marca:"Tuhabi México", area:"Trámites Inmobiliaria", pais:"México"},
+];
+const DA_PAIS = {"Habi Colombia":"Colombia","Tuhabi México":"México"};
+const daEtiqueta = (marca, area)=> area + " " + (DA_PAIS[marca] || marca);
+const daK = (marca, area)=> marca + "|" + area;
+function daEsc(s){ return String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function daAddDias(iso, n){ const d = new Date(iso+"T12:00:00"); d.setDate(d.getDate()+n); return isoLocal(d); }
+function daDiasEntre(a, b){ return Math.round((new Date(b+"T12:00:00") - new Date(a+"T12:00:00"))/86400000); }
+function daFecha(t){ return String(t.fecha||"").slice(0,10); }
+function daNidValido(n){ return n && !isBlank(n) && n !== "—" && n !== "N/A"; }
+function daLunes(iso){ const d = new Date(iso+"T12:00:00"); d.setDate(d.getDate() - ((d.getDay()+6)%7)); return isoLocal(d); }
+
+// applyFilters con otro rango de fechas (mismos filtros de marca, área, cliente y proceso)
+function daConRango(r){
+  const guardado = {periodo:filters.periodo, fechaInicio:filters.fechaInicio, fechaFin:filters.fechaFin};
+  filters.periodo = "personalizada"; filters.fechaInicio = r[0]; filters.fechaFin = r[1];
+  try{ return applyFilters(TICKETS); } finally { Object.assign(filters, guardado); }
+}
+// Tramo comparable anterior. Semana actual → mismos días de la semana pasada; mes → mismo tramo del mes pasado.
+function daRangoAnterior(){
+  const r = rangoPeriodo();
+  if(!r || r[0] === "0000-01-01" || r[1] === "9999-12-31") return null;
+  const hoy = isoLocal(new Date());
+  const fin = r[1] > hoy ? hoy : r[1];
+  if(fin < r[0]) return null;
+  const p = filters.periodo;
+  if(p === "mes" || p === "anio"){
+    const a = new Date(r[0]+"T12:00:00");
+    if(p === "mes") a.setMonth(a.getMonth()-1); else a.setFullYear(a.getFullYear()-1);
+    const ini = isoLocal(a);
+    return [ini, daAddDias(ini, daDiasEntre(r[0], fin))];
+  }
+  if(p === "semana_actual" || p === "semana_anterior") return [daAddDias(r[0], -7), daAddDias(fin, -7)];
+  const largo = daDiasEntre(r[0], fin) + 1;            // hoy y personalizado: el tramo inmediato anterior
+  return [daAddDias(r[0], -largo), daAddDias(r[0], -1)];
+}
+function daTextoAnterior(){
+  return {dia:"ayer", semana_actual:"mismos días de la semana pasada", semana_anterior:"la semana previa",
+          mes:"mismo tramo del mes pasado", anio:"mismo tramo del año pasado", personalizada:"el tramo anterior"}[filters.periodo] || "";
+}
+function daDelta(n, prev, corto){
+  if(prev === null) return "";
+  const d = n - prev;
+  if(d === 0) return `<span class="da-delta flat" title="Igual que ${daTextoAnterior()}">=</span>`;
+  const pct = (!corto && prev > 0) ? ` (${d>0?"+":""}${Math.round(d/prev*100)}%)` : "";
+  return `<span class="da-delta ${d>0?"up":"down"}" title="${prev} en ${daTextoAnterior()}">${d>0?"▲ +":"▼ "}${d}${pct}</span>`;
+}
+// Conteo por área de varias semanas (lunes a domingo), con los filtros actuales salvo el periodo
+function daSemanal(lunesList){
+  return lunesList.map(l=>{
+    const c = {};
+    daConRango([l, daAddDias(l,6)]).forEach(t=>{ const kk = daK(t.marca,t.area); c[kk] = (c[kk]||0)+1; });
+    return c;
+  });
+}
+function daUmbralSemanal(marca, area){
+  const m = metaSemanalDe(marca, area);
+  return m === null ? null : Math.max(1, Math.round(m));
+}
+function daZona(n, u){ if(u === null) return "none"; if(n <= u) return "ok"; return n/u <= 1.25 ? "warn" : "alert"; }
+
+function daCalcular(){
+  const actual = applyFilters(TICKETS);
+  const rPrev = daRangoAnterior();
+  const previo = rPrev ? daConRango(rPrev) : null;
+  const visibles = DA_AREAS.filter(a=> (filters.marca==="all" || a.marca===filters.marca) && (filters.area==="all" || a.area===filters.area));
+  const areas = visibles.map(a=>{
+    const tk = actual.filter(t=> t.marca===a.marca && t.area===a.area);
+    const prev = previo ? previo.filter(t=> t.marca===a.marca && t.area===a.area).length : null;
+    const umbral = umbralArea(a.marca, a.area);
+    const exceso = umbral === null ? 0 : Math.max(0, tk.length/umbral - 1);
+    const crec = prev === null ? 0 : Math.max(0, tk.length - prev) / Math.max(1, prev);
+    return {...a, tickets:tk, n:tk.length, prev, umbral, exceso, crec, zona: areaZone(tk.length, a.marca, a.area),
+      prioridad: tk.length * (1+exceso) * (1+crec)};
+  });
+  // Rojo solo para las 2 áreas fuera de meta con más prioridad; las demás fuera de meta en ámbar
+  const rojas = areas.filter(a=> a.zona==="red").sort((x,y)=> y.prioridad-x.prioridad).slice(0,2).map(a=> daK(a.marca,a.area));
+  areas.forEach(a=>{ a.estado = a.zona==="none" ? "none" : a.zona==="green" ? "ok" : rojas.includes(daK(a.marca,a.area)) ? "alert" : "warn"; });
+
+  const focos = [];
+  areas.forEach(a=>{
+    const porCat = {};
+    a.tickets.forEach(t=>{ (porCat[t.categoria||"Sin categoría"] ||= []).push(t); });
+    Object.entries(porCat).forEach(([cat, tk])=>{
+      const prev = previo ? previo.filter(t=> t.marca===a.marca && t.area===a.area && (t.categoria||"Sin categoría")===cat).length : null;
+      const top = (campo, filtro)=>{
+        const c = {}; tk.filter(filtro||(()=>true)).forEach(t=>{ c[t[campo]] = (c[t[campo]]||0)+1; });
+        const e = Object.entries(c).sort((x,y)=> y[1]-x[1])[0];
+        return e ? {nombre:e[0], n:e[1]} : null;
+      };
+      const nids = {}; tk.forEach(t=>{ if(daNidValido(t.nid)) nids[t.nid]=(nids[t.nid]||0)+1; });
+      const reinc = Object.values(nids).filter(v=> v>1).length;
+      const dp = tk.filter(t=> t.marca==="Habi Colombia" && t.esDerechoPeticion===true).length;
+      const share = tk.length / Math.max(1, a.n);
+      const crec = prev === null ? 0 : Math.max(0, tk.length-prev)/Math.max(1,prev);
+      focos.push({area:a, cat, tickets:tk, n:tk.length, prev, sub:top("subcategoria"), colab:top("colaborador", esAnalistaDeRanking),
+        reinc, dp, share, score: tk.length * (1+a.exceso) * (1+crec) * (1+0.5*share) + 2*reinc + 3*dp});
+    });
+  });
+  focos.sort((x,y)=> y.score - x.score);
+  return {actual, areas, focos: focos.slice(0,5)};
+}
+
+function daSpark(vals, meta){
+  const W=160, H=34, max = Math.max(1, meta||0, ...vals) * 1.1;
+  const x = i=> (i/(vals.length-1))*W, y = v=> H - 3 - (v/max)*(H-6);
+  const pts = vals.map((v,i)=> `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  const metaLine = meta ? `<line x1="0" x2="${W}" y1="${y(meta)}" y2="${y(meta)}" stroke="#8A8699" stroke-dasharray="3 3" stroke-width="1"/>` : "";
+  const last = vals.length-1;
+  return `<svg class="da-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${metaLine}
+    <polyline points="${pts}" fill="none" stroke="#6A06FA" stroke-width="1.8" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+    <circle cx="${x(last)}" cy="${y(vals[last])}" r="2.6" fill="#6A06FA"/></svg>`;
+}
+const DA_ESTADO_TXT = {ok:"En meta", warn:"Fuera de meta", alert:"Prioridad", none:"Sin meta"};
+const DA_ESTADO_COLOR = {ok:"var(--ok)", warn:"var(--warn)", alert:"var(--alert)", none:"var(--none)"};
+
+function daDibujarFranja(c){
+  const r = rangoPeriodo();
+  const finRef = r && r[1] !== "9999-12-31" ? (r[1] > isoLocal(new Date()) ? isoLocal(new Date()) : r[1]) : isoLocal(new Date());
+  const l0 = daLunes(finRef); const lunes = []; for(let i=7;i>=0;i--) lunes.push(daAddDias(l0, -7*i));
+  const sem = daSemanal(lunes);
+  const strip = document.getElementById("daStrip");
+  strip.className = "da-strip" + (c.areas.length <= 3 ? " n3" : "");
+  strip.innerHTML = c.areas.map(a=>{
+    const key = daK(a.marca, a.area);
+    const pct = a.umbral ? Math.min(100, a.n/a.umbral*100) : 0;
+    const gerente = getGerente(a.marca, a.area);
+    return `<div class="da-tile ${expandedAreaKey===key?"sel":""}" role="button" tabindex="0" data-areakey="${encodeURIComponent(key)}"
+        title="${daEsc(daEtiqueta(a.marca,a.area))} · Gerente: ${daEsc(gerente)}">
+      <div class="t-pais">${a.pais}</div>
+      <div class="t-area">${a.area.replace("Trámites ","")}</div>
+      <div class="t-row"><span class="t-n da-num" style="color:${a.estado==="alert"?"var(--alert)":"var(--text)"}">${a.n}</span>
+        <span class="t-meta">${a.umbral===null ? "sin meta" : "/ meta " + a.umbral}</span></div>
+      <div class="t-bar"><i style="width:${pct}%;background:${DA_ESTADO_COLOR[a.estado]}"></i></div>
+      <div class="t-foot"><span class="da-pill ${a.estado}">${DA_ESTADO_TXT[a.estado]}</span>${daDelta(a.n, a.prev, true)}</div>
+      ${daSpark(sem.map(s=> s[key]||0), daUmbralSemanal(a.marca, a.area))}
+      ${a.zona==="red" ? `<button class="small ghost t-notif" data-tpl="area" data-key="${encodeURIComponent(key)}">Notificar a ${daEsc(gerente.split(" — ")[0])}</button>` : ""}
+    </div>`;
+  }).join("") || `<div class="da-empty">Sin áreas de Trámites con estos filtros.</div>`;
+  const fuera = c.areas.filter(a=> a.zona==="red").length;
+  document.getElementById("daHintEstado").textContent = `${fuera} de ${c.areas.length} fuera de meta` + (daRangoAnterior() ? ` · flecha vs ${daTextoAnterior()}` : "");
+}
+
+function daDibujarFocos(c){
+  const el = document.getElementById("daFocos");
+  if(!c.focos.length){ el.innerHTML = `<div class="da-empty">Sin quejas en este periodo con los filtros elegidos.</div>`; document.getElementById("daHintFocos").textContent=""; return; }
+  el.innerHTML = c.focos.map((f,i)=>{
+    const chips = [];
+    if(f.area.zona==="red") chips.push(`<span class="da-chip hot">Área ${Math.round(f.area.exceso*100)}% sobre meta</span>`);
+    if(f.area.n > 1) chips.push(`<span class="da-chip">${Math.round(f.share*100)}% de las quejas del área</span>`);
+    if(f.colab && f.colab.n >= 2) chips.push(`<span class="da-chip person" data-collabkey="${encodeURIComponent(f.colab.nombre+"|"+f.area.marca+"|"+f.area.area)}" title="Ver en el ranking">👤 ${daEsc(f.colab.nombre)} concentra ${f.colab.n}</span>`);
+    if(f.reinc) chips.push(`<span class="da-chip hot">${f.reinc} NID reincidente${f.reinc>1?"s":""}</span>`);
+    if(f.dp) chips.push(`<span class="da-chip hot">${f.dp} derecho${f.dp>1?"s":""} de petición</span>`);
+    return `<div class="da-foco ${i===0?"top":""}">
+      <div class="da-rank">${i+1}</div>
+      <div>
+        <div class="da-where">${daEsc(daEtiqueta(f.area.marca, f.area.area))}</div>
+        <div class="da-what">${daEsc(f.cat)}${f.sub && f.sub.nombre!==f.cat ? ` <span>· ${daEsc(f.sub.nombre)}${f.sub.n<f.n?` (${f.sub.n})`:""}</span>` : ""}</div>
+        <div class="da-chips">${chips.join("")}</div>
+      </div>
+      <div class="da-fnum"><div class="n da-num">${f.n}</div><div class="l">${f.n===1?"queja":"quejas"}</div>${daDelta(f.n, f.prev)}
+        <button data-dafoco="${i}">Ver tickets →</button></div>
+    </div>`;
+  }).join("");
+  el.querySelectorAll("button[data-dafoco]").forEach(b=> b.addEventListener("click", ()=>{
+    const f = c.focos[+b.dataset.dafoco];
+    daAbrir(daEtiqueta(f.area.marca,f.area.area) + " · " + textoPeriodo(), f.cat,
+      `<h3>Subcategorías</h3>${daBarras(f.tickets,"subcategoria")}<h3>Colaboradores</h3>${daBarras(f.tickets,"colaborador", esAnalistaDeRanking)}<h3>Tickets (${f.tickets.length})</h3>${daTickets(f.tickets)}`);
+  }));
+  document.getElementById("daHintFocos").textContent = `Top ${c.focos.length} de área × categoría`;
+}
+
+function daDibujarLaterales(c){
+  const dp = c.actual.filter(t=> t.marca === "Habi Colombia" && t.esDerechoPeticion);   // mismo criterio que el KPI anterior
+  document.getElementById("daDP").innerHTML = `
+    <div class="da-mini">Derechos de petición (Colombia)<span class="big da-num" style="color:${dp.length?"var(--alert)":"var(--ink-3)"}">${dp.length}</span></div>
+    ${dp.slice(0,4).map(t=>`<div class="da-row"><span><b>${daEsc(t.id)}</b> · ${daEsc(t.area)}<br><span class="muted">${daEsc(t.categoria)} · ${daEsc(t.colaborador)}</span></span><span class="muted">${daFecha(t)?fechaCorta(daFecha(t)):""}</span></div>`).join("")
+      || `<div style="font-size:12px;color:var(--ink-3)">Ninguno en el periodo.</div>`}
+    ${dp.length>4 ? `<div style="font-size:12px;color:var(--ink-3);margin-top:6px">y ${dp.length-4} más en "Detalle de casos".</div>` : ""}`;
+  const hoy = isoLocal(new Date());
+  const ventana = daConRango([daAddDias(daLunes(hoy), -49), daAddDias(daLunes(hoy), 6)]);
+  const porNid = {};
+  ventana.forEach(t=>{ if(daNidValido(t.nid)) (porNid[t.nid] ||= []).push(t); });
+  const reinc = Object.entries(porNid).filter(([,v])=> v.length>1).sort((a,b)=> b[1].length-a[1].length);
+  document.getElementById("daReinc").innerHTML = `
+    <div class="da-mini">NID con 2+ quejas<span class="big da-num">${reinc.length}</span></div>
+    ${reinc.slice(0,4).map(([nid,v])=>`<div class="da-row" style="cursor:pointer" data-danid="${daEsc(nid)}"><span><b>${daEsc(nid)}</b><br><span class="muted">${daEsc(daEtiqueta(v[0].marca,v[0].area))}</span></span><b class="da-num">${v.length}</b></div>`).join("")
+      || `<div style="font-size:12px;color:var(--ink-3)">Sin reincidencias en las últimas 8 semanas.</div>`}`;
+  document.querySelectorAll("#daReinc [data-danid]").forEach(r=> r.addEventListener("click", ()=>{
+    const v = porNid[r.dataset.danid];
+    daAbrir("Reincidencia · últimas 8 semanas", "NID " + r.dataset.danid, `<h3>Tickets (${v.length})</h3>${daTickets(v)}`);
+  }));
+}
+
+function daDibujarHeat(){
+  const hoy = new Date();
+  const q0 = isoLocal(new Date(hoy.getFullYear(), Math.floor(hoy.getMonth()/3)*3, 1, 12));
+  const cur = daLunes(isoLocal(hoy));
+  const lunes = []; for(let l = daLunes(q0); l <= cur; l = daAddDias(l, 7)) lunes.push(l);
+  const sem = daSemanal(lunes);
+  const visibles = DA_AREAS.filter(a=> (filters.marca==="all" || a.marca===filters.marca) && (filters.area==="all" || a.area===filters.area));
+  const head = `<tr><th></th>${lunes.map(l=>`<th>${fechaCorta(l)}</th>`).join("")}</tr>`;
+  const rachas = [];
+  const rows = visibles.map(a=>{
+    const u = daUmbralSemanal(a.marca, a.area);
+    const vals = sem.map(s=> s[daK(a.marca,a.area)]||0);
+    let racha = 0; for(let i=vals.length-2; i>=0 && u!==null && vals[i] > u; i--) racha++;
+    if(racha >= 3) rachas.push(`${a.area.replace("Trámites ","")} ${a.pais}: ${racha} semanas seguidas fuera`);
+    return `<tr><th class="row"><small>${a.pais}</small>${a.area}</th>${vals.map((v,i)=>
+      `<td class="h-${daZona(v,u)} da-num ${lunes[i]===cur?"h-cur":""}" title="Semana del ${fechaCorta(lunes[i])}: ${v} quejas${u!==null?" · meta "+u:""}">${v}</td>`).join("")}</tr>`;
+  }).join("");
+  document.getElementById("daHeat").innerHTML = head + rows;
+  document.getElementById("daHintHeat").textContent = rachas.length ? rachas.join(" · ") : "Ningún área lleva 3 o más semanas seguidas fuera de meta";
+}
+
+// Panel de detalle (lateral)
+function daAbrir(crumbs, title, html){
+  document.getElementById("daDCrumbs").textContent = crumbs;
+  document.getElementById("daDTitle").textContent = title;
+  document.getElementById("daDBody").innerHTML = html;
+  document.getElementById("daDrawer").classList.add("open");
+  document.getElementById("daDrawerBg").classList.add("open");
+  document.getElementById("daDrawer").setAttribute("aria-hidden","false");
+}
+function daCerrar(){
+  document.getElementById("daDrawer").classList.remove("open");
+  document.getElementById("daDrawerBg").classList.remove("open");
+  document.getElementById("daDrawer").setAttribute("aria-hidden","true");
+}
+function daBarras(tk, campo, filtro){
+  const c = {}; tk.filter(filtro||(()=>true)).forEach(t=>{ c[t[campo]] = (c[t[campo]]||0)+1; });
+  const e = Object.entries(c).sort((a,b)=> b[1]-a[1]); const max = e.length ? e[0][1] : 1;
+  return e.map(([n,v])=>`<div class="da-bar"><span>${daEsc(n)}</span><span class="b"><i style="width:${v/max*100}%"></i></span><b class="da-num">${v}</b></div>`).join("")
+    || `<div style="color:var(--ink-3);font-size:12px">Sin datos.</div>`;
+}
+function daTickets(tk){
+  return tk.slice().sort((a,b)=> daFecha(b).localeCompare(daFecha(a))).map(t=>`<div class="da-tk">
+    <div class="h"><span>${daEsc(t.id)} · ${daEsc(t.subcategoria)}</span><span style="color:var(--ink-3)">${daFecha(t)?fechaCorta(daFecha(t)):""}</span></div>
+    <div style="color:var(--ink-3);font-size:11.5px;margin-top:2px">${daEsc(t.colaborador)} · NID ${daEsc(t.nid)}${t.esDerechoPeticion===true?' · <b style="color:var(--alert)">Derecho de petición</b>':""}</div>
+    <p>${daEsc(t.resumenIA && t.resumenIA!=="SIN INFORMACIÓN" ? t.resumenIA : (t.desc||""))}</p></div>`).join("");
+}
+document.getElementById("daDClose").addEventListener("click", daCerrar);
+document.getElementById("daDrawerBg").addEventListener("click", daCerrar);
+document.addEventListener("keydown", e=>{ if(e.key==="Escape") daCerrar(); });
+
+// El clic en un área lo atiende el manejador de siempre ([data-areakey]: filtra el ranking).
+// Aquí solo se vuelve a dibujar la franja para marcar el área elegida.
+document.getElementById("daStrip").addEventListener("click", ()=> setTimeout(renderDondeAtacar, 0));
+document.getElementById("daStrip").addEventListener("keydown", e=>{ if(e.key==="Enter" && e.target.dataset.areakey) e.target.click(); });
+// El chip de colaborador usa el manejador de siempre ([data-collabkey]); aquí solo se baja al ranking.
+document.getElementById("daFocos").addEventListener("click", e=>{
+  if(e.target.closest("[data-collabkey]")) setTimeout(()=> document.getElementById("rankingTitle").scrollIntoView({behavior:"smooth", block:"start"}), 0);
+});
+// "Solo en riesgo": mismo efecto que el clic en la tarjeta "Analistas en riesgo"
+document.getElementById("btnSoloRiesgo").addEventListener("click", ()=>{
+  verSoloEnRiesgo = !verSoloEnRiesgo;
+  document.getElementById("btnSoloRiesgo").setAttribute("aria-pressed", verSoloEnRiesgo);
+  renderAnalysts();
+});
+
+function renderDondeAtacar(){
+  const c = daCalcular();
+  const r = rangoPeriodo();
+  const rango = !r || r[0]==="0000-01-01" ? "todo el histórico" : (r[0]===r[1] ? fechaCorta(r[0]) : fechaCorta(r[0]) + " – " + fechaCorta(r[1]));
+  document.getElementById("daSubtitulo").textContent = `${textoPeriodo().replace(/^./, s=>s.toUpperCase())} · ${rango} · ${c.actual.length} quejas en Trámites`;
+  daDibujarFranja(c); daDibujarFocos(c); daDibujarLaterales(c); daDibujarHeat();
+  const btn = document.getElementById("btnSoloRiesgo");
+  if(btn){
+    btn.setAttribute("aria-pressed", verSoloEnRiesgo);
+    const enRiesgo = [...groupBy(c.actual.filter(esAnalistaDeRanking), ["colaborador","marca","area"]).values()].filter(t=> analystZone(t.length)==="red").length;
+    btn.textContent = `Solo en riesgo (${enRiesgo})`;
+  }
+}
 
 renderAll();
 if(usandoDatosGuardados){
