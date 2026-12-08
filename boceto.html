@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Boceto — Dónde atacar las quejas · Tablero de Riesgo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!--
+  BOCETO DE LA PANTALLA PRINCIPAL (rama "rediseno").
+  - No reemplaza a index.html: es una página aparte para revisar el diseño.
+  - La carga de datos, filtros, periodos y metas está COPIADA SIN CAMBIOS de
+    index.html (bloque marcado "COPIADO DE index.html"). Solo es nuevo el dibujo.
+  - Orden de datos: Apps Script (getTickets / getMetas / getCorrections) →
+    última importación guardada en este navegador → datos de ejemplo de index.html.
+-->
+<style>
+  /* ---------- Tokens del sistema visual (compartidos con metricas.html en la siguiente vuelta) ---------- */
+  :root{
+    color-scheme:light;
+    --violet:#6A06FA;        /* identidad Habi: nunca como alerta */
+    --violet-50:#F4EEFF;
+    --violet-100:#E6D9FE;
+    --ink:#1A1033;
+    --ink-2:#4A4560;
+    --ink-3:#8A8699;
+    --bg:#F6F7FB;
+    --surface:#FFFFFF;
+    --line:#E8E5F0;
+    --ok:#0E9F7E;   --ok-bg:#E3F6F0;
+    --warn:#C77700; --warn-bg:#FFF3DC;
+    --alert:#D93A40;--alert-bg:#FDE9EA;
+    --none:#8A8699; --none-bg:#F0EFF4;
+    --r-lg:16px; --r-md:12px; --r-sm:8px;
+    --shadow:0 1px 2px rgba(26,16,51,.04), 0 2px 8px rgba(26,16,51,.04);
+    --gap:20px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--ink);font-family:'Montserrat',system-ui,sans-serif;font-size:14px;line-height:1.4;-webkit-font-smoothing:antialiased;}
+  .num{font-variant-numeric:tabular-nums;}
+  :focus-visible{outline:2px solid var(--violet);outline-offset:2px;}
+  button{font-family:inherit;cursor:pointer;}
+  .wrap{max-width:1440px;margin:0 auto;padding:24px 32px 64px;}
+
+  /* ---------- Barra superior ---------- */
+  .topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px;}
+  .eyebrow{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--violet);margin-bottom:6px;display:flex;align-items:center;gap:8px;}
+  .eyebrow .logo{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--violet);color:#fff;font-size:12px;letter-spacing:0;}
+  h1{font-size:28px;font-weight:800;letter-spacing:-.02em;}
+  .sub{color:var(--ink-3);font-size:13px;margin-top:4px;}
+  .controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+  .seg{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px;}
+  .seg button{border:0;background:transparent;padding:7px 14px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--ink-2);white-space:nowrap;}
+  .seg button[aria-pressed="true"]{background:var(--violet);color:#fff;}
+  .badge-src{font-size:11.5px;font-weight:600;padding:6px 10px;border-radius:999px;background:var(--violet-50);color:var(--violet);white-space:nowrap;}
+  .badge-src.demo{background:var(--warn-bg);color:var(--warn);}
+
+  /* ---------- Secciones ---------- */
+  .sec-title{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 12px;}
+  .sec-title h2{font-size:15px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:8px;}
+  .sec-title .hint{font-size:12px;color:var(--ink-3);}
+  .info{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;border:1px solid var(--line);color:var(--ink-3);font-size:10px;font-weight:700;cursor:help;background:var(--surface);}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow);}
+
+  /* ---------- 1. Franja de estado (6 áreas) ---------- */
+  .status-strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:28px;}
+  .tile{padding:14px 14px 10px;cursor:pointer;transition:border-color .15s, transform .15s;position:relative;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--shadow);font:inherit;color:inherit;}
+  .tile:hover{border-color:var(--violet-100);transform:translateY(-1px);}
+  .tile.sel{border-color:var(--violet);box-shadow:0 0 0 3px var(--violet-50);}
+  .tile .t-pais{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);}
+  .tile .t-area{font-size:13px;font-weight:700;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .tile .t-row{display:flex;align-items:baseline;gap:6px;margin-top:10px;}
+  .tile .t-n{font-size:32px;font-weight:800;letter-spacing:-.03em;line-height:1;}
+  .tile .t-meta{font-size:12px;color:var(--ink-3);font-weight:600;}
+  .tile .t-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:8px;}
+  .pill{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap;}
+  .pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;}
+  .pill.ok{background:var(--ok-bg);color:var(--ok);}
+  .pill.warn{background:var(--warn-bg);color:var(--warn);}
+  .pill.alert{background:var(--alert-bg);color:var(--alert);}
+  .pill.none{background:var(--none-bg);color:var(--none);}
+  .delta{font-size:11.5px;font-weight:700;white-space:nowrap;}
+  .delta.up{color:var(--alert);} .delta.down{color:var(--ok);} .delta.flat{color:var(--ink-3);}
+  .spark{display:block;width:100%;height:34px;margin-top:8px;}
+  .tile .t-bar{height:4px;border-radius:4px;background:var(--line);margin-top:10px;overflow:hidden;}
+  .tile .t-bar i{display:block;height:100%;border-radius:4px;}
+
+  /* ---------- 2. Dónde atacar + casos sensibles ---------- */
+  .main-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:var(--gap);margin-bottom:28px;}
+  .focos{padding:6px 0;}
+  .foco{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:14px;align-items:start;padding:16px 20px;border-bottom:1px solid var(--line);}
+  .foco:last-child{border-bottom:0;}
+  .rank{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font-weight:800;font-size:14px;background:var(--violet-50);color:var(--violet);}
+  .foco.top .rank{background:var(--alert);color:#fff;}
+  .f-where{font-size:11.5px;font-weight:700;color:var(--ink-3);text-transform:uppercase;letter-spacing:.06em;}
+  .f-what{font-size:16px;font-weight:700;margin-top:2px;letter-spacing:-.01em;}
+  .f-what span{color:var(--ink-3);font-weight:600;}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+  .chip{font-size:11.5px;font-weight:600;padding:4px 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line);color:var(--ink-2);white-space:nowrap;}
+  .chip.hot{background:var(--alert-bg);border-color:transparent;color:var(--alert);}
+  .chip.person{background:var(--violet-50);border-color:transparent;color:var(--violet);cursor:pointer;}
+  .f-num{text-align:right;min-width:90px;}
+  .f-num .n{font-size:28px;font-weight:800;letter-spacing:-.03em;line-height:1;}
+  .f-num .l{font-size:11px;color:var(--ink-3);font-weight:600;}
+  .f-num .delta{display:block;margin-top:4px;}
+  .f-num button{margin-top:10px;border:0;background:transparent;color:var(--violet);font-weight:700;font-size:12px;}
+  .empty{padding:28px 20px;color:var(--ink-3);text-align:center;font-size:13px;}
+
+  .side{display:flex;flex-direction:column;gap:var(--gap);}
+  .side .card{padding:16px 18px;}
+  .mini-title{font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;}
+  .mini-title .big{font-size:22px;font-weight:800;}
+  .list-row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:12.5px;}
+  .list-row:first-of-type{border-top:0;}
+  .list-row .muted{color:var(--ink-3);font-size:11.5px;}
+  .list-row b{font-weight:700;}
+
+  /* ---------- 3. Mapa de calor ---------- */
+  .heat-card{padding:16px 18px;margin-bottom:28px;overflow-x:auto;}
+  table.heat{border-collapse:separate;border-spacing:4px;min-width:720px;width:100%;}
+  table.heat th{font-size:11px;font-weight:600;color:var(--ink-3);text-align:center;padding:2px 0 6px;white-space:nowrap;}
+  table.heat th.row{text-align:left;font-size:12.5px;color:var(--ink);font-weight:700;padding-right:10px;width:210px;}
+  table.heat th.row small{display:block;color:var(--ink-3);font-weight:600;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;}
+  table.heat td{height:38px;border-radius:8px;text-align:center;font-size:13px;font-weight:700;min-width:46px;}
+  td.h-ok{background:var(--ok-bg);color:var(--ok);}
+  td.h-warn{background:var(--warn-bg);color:var(--warn);}
+  td.h-alert{background:var(--alert);color:#fff;}
+  td.h-none{background:var(--none-bg);color:var(--none);}
+  td.h-cur{outline:2px dashed var(--line);outline-offset:-2px;opacity:.75;}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--ink-3);margin-top:10px;}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;}
+
+  /* ---------- 5. Operación ---------- */
+  .ops{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}
+  .op{display:flex;align-items:center;gap:12px;padding:14px 16px;text-decoration:none;color:var(--ink);}
+  .op .ic{width:34px;height:34px;border-radius:10px;background:var(--violet-50);display:grid;place-items:center;font-size:16px;flex:none;}
+  .op b{font-size:13px;display:block;} .op small{color:var(--ink-3);font-size:11.5px;}
+  .op .count{margin-left:auto;font-weight:800;color:var(--violet);}
+
+  /* ---------- Panel de detalle ---------- */
+  .drawer-bg{position:fixed;inset:0;background:rgba(26,16,51,.28);opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;}
+  .drawer{position:fixed;top:0;right:0;height:100%;width:min(560px,100%);background:var(--surface);z-index:51;transform:translateX(100%);transition:transform .25s;display:flex;flex-direction:column;}
+  .drawer.open{transform:none;} .drawer-bg.open{opacity:1;pointer-events:auto;}
+  .drawer header{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;align-items:flex-start;}
+  .drawer header button{border:0;background:var(--bg);width:32px;height:32px;border-radius:50%;font-size:16px;}
+  .drawer .body{padding:12px 20px 24px;overflow:auto;}
+  .crumbs{font-size:11.5px;color:var(--ink-3);font-weight:600;}
+  .bar-row{display:grid;grid-template-columns:minmax(0,1fr) 120px 30px;gap:10px;align-items:center;padding:6px 0;font-size:12.5px;}
+  .bar-row .bar{height:8px;background:var(--bg);border-radius:6px;overflow:hidden;} .bar-row .bar i{display:block;height:100%;background:var(--violet);border-radius:6px;}
+  .tk{border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px;margin-top:8px;font-size:12.5px;}
+  .tk .tk-h{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:12px;}
+  .tk p{color:var(--ink-2);margin-top:4px;}
+  .drawer h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-3);margin:18px 0 6px;}
+
+  footer.note{font-size:11.5px;color:var(--ink-3);margin-top:28px;line-height:1.6;}
+
+  /* ---------- Responsive ---------- */
+  @media (max-width:1180px){
+    .status-strip{grid-template-columns:repeat(3,minmax(0,1fr));}
+    .main-grid{grid-template-columns:1fr;}
+    .side{display:grid;grid-template-columns:1fr 1fr;}
+    .ops{grid-template-columns:repeat(2,minmax(0,1fr));}
+  }
+  @media (max-width:640px){
+    .wrap{padding:16px 14px 48px;}
+    h1{font-size:22px;}
+    .controls{width:100%;}
+    .seg{width:100%;overflow-x:auto;}
+    .seg button{flex:1;padding:7px 10px;}
+    .status-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+    .tile .t-n{font-size:26px;}
+    .tile .t-area{font-size:12px;}
+    .side{grid-template-columns:1fr;}
+    .foco{grid-template-columns:28px minmax(0,1fr);padding:14px 14px;gap:10px;}
+    .rank{width:28px;height:28px;font-size:13px;}
+    .f-num{grid-column:2;text-align:left;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;}
+    .f-num .n{font-size:22px;}
+    .f-num button{margin:0 0 0 auto;}
+    .f-what{font-size:15px;}
+    .ops{grid-template-columns:1fr;}
+    table.heat th.row{width:150px;}
+    .sec-title .hint{display:none;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topbar">
+    <div>
+      <div class="eyebrow"><span class="logo">h</span>Tablero Operativo de Riesgo · Trámites</div>
+      <h1 id="titulo">¿Dónde atacar las quejas esta semana?</h1>
+      <div class="sub" id="subtitulo"></div>
+    </div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Periodo" id="segPeriodo">
+        <button data-p="semana_actual" aria-pressed="true">Semana actual</button>
+        <button data-p="semana_anterior" aria-pressed="false">Semana anterior</button>
+        <button data-p="mes" aria-pressed="false">Mes</button>
+      </div>
+      <div class="seg" role="group" aria-label="País" id="segMarca">
+        <button data-m="all" aria-pressed="true">Todo</button>
+        <button data-m="Habi Colombia" aria-pressed="false">Colombia</button>
+        <button data-m="Tuhabi México" aria-pressed="false">México</button>
+      </div>
+      <span class="badge-src" id="fuente">Cargando…</span>
+    </div>
+  </div>
+
+  <!-- 1. Franja de estado -->
+  <div class="sec-title">
+    <h2>Estado de las áreas <span class="info" title="Quejas del periodo contra la meta del área (pestaña Metas). Flecha: cambio contra el mismo tramo del periodo anterior. Línea: últimas 8 semanas; la punteada es la meta semanal. Rojo solo para las 2 áreas con más prioridad; ámbar = fuera de meta.">i</span></h2>
+    <span class="hint" id="hintEstado"></span>
+  </div>
+  <div class="status-strip" id="strip"></div>
+
+  <!-- 2. Dónde atacar + casos sensibles -->
+  <div class="main-grid">
+    <section>
+      <div class="sec-title">
+        <h2>Dónde atacar <span class="info" title="Orden por prioridad: quejas de la categoría × qué tan arriba de su meta está el área × cuánto creció contra el periodo anterior × qué tanto concentra del área, más reincidencia (mismo NID) y derechos de petición.">i</span></h2>
+        <span class="hint" id="hintFocos"></span>
+      </div>
+      <div class="card focos" id="focos"></div>
+    </section>
+    <aside class="side">
+      <div>
+        <div class="sec-title"><h2>Casos sensibles</h2></div>
+        <div class="card" id="cardDP"></div>
+      </div>
+      <div>
+        <div class="sec-title"><h2>Reincidencia <span class="info" title="Mismo NID con 2 o más quejas en las últimas 8 semanas.">i</span></h2></div>
+        <div class="card" id="cardReinc"></div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- 3. Mapa de calor -->
+  <div class="sec-title">
+    <h2>Cumplimiento semanal del trimestre <span class="info" title="Quejas por semana contra la meta semanal del área (la misma que usa el tablero con 'Semana anterior'). Verde: en meta. Ámbar: hasta 25% arriba. Rojo: más de 25% arriba. Gris: sin meta. La última columna es la semana en curso.">i</span></h2>
+    <span class="hint" id="hintHeat"></span>
+  </div>
+  <div class="card heat-card">
+    <table class="heat" id="heat"></table>
+    <div class="legend">
+      <span><i style="background:var(--ok-bg);border:1px solid var(--ok)"></i>En meta</span>
+      <span><i style="background:var(--warn-bg);border:1px solid var(--warn)"></i>Hasta 25% arriba</span>
+      <span><i style="background:var(--alert)"></i>Más de 25% arriba</span>
+      <span><i style="background:var(--none-bg)"></i>Sin meta</span>
+      <span><i style="outline:2px dashed var(--line);background:#fff"></i>Semana en curso</span>
+    </div>
+  </div>
+
+  <!-- 5. Operación (lo que ya existe en index.html) -->
+  <div class="sec-title"><h2>Operación</h2><span class="hint">Abre el tablero actual</span></div>
+  <div class="ops">
+    <a class="card op" href="./index.html"><span class="ic">📝</span><span><b>Asignar quejas</b><small>Quejas sin colaborador</small></span><span class="count num" id="opSinAsignar"></span></a>
+    <a class="card op" href="./index.html"><span class="ic">✉️</span><span><b>Plantillas de correo</b><small>Por área y por colaborador</small></span></a>
+    <a class="card op" href="./index.html"><span class="ic">📥</span><span><b>Importar CSV</b><small>Y diccionario de nombres</small></span></a>
+    <a class="card op" href="./metricas.html"><span class="ic">📊</span><span><b>Métricas</b><small>Metas, tendencias, comparación</small></span></a>
+  </div>
+
+  <footer class="note" id="nota"></footer>
+</div>
+
+<div class="drawer-bg" id="drawerBg"></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <header><div><div class="crumbs" id="dCrumbs"></div><h2 id="dTitle" style="font-size:18px;margin-top:2px;"></h2></div><button id="dClose" aria-label="Cerrar">✕</button></header>
+  <div class="body" id="dBody"></div>
+</aside>
+
+<script>
+// =====================================================================
+// COPIADO DE index.html SIN CAMBIOS (datos de ejemplo, caché, áreas,
+// metas, periodos, applyFilters, limpieza de datos y llamadas a Apps Script).
+// Si cambia en index.html, hay que volver a copiarlo.
+// =====================================================================
+let TICKETS = [
+  // ===== TUHABI MÉXICO — Buyers (Marcela Ortiz -> riesgo rojo) =====
+  {id:"MX-2001", marca:"Tuhabi México", tipoCliente:"Comprador", motivo:"Reclamo", proceso:"Compra", categoria:"Financiamiento", subcategoria:"Crédito rechazado", colaborador:"Marcela Ortiz", area:"Trámites Buyers", nid:"NID-MX-70011", desc:"Comprador reclama que su crédito fue rechazado sin explicación clara y solicita alternativas de financiamiento antes de perder el apartado.", dias:0},
+  {id:"MX-2002", marca:"Tuhabi México", tipoCliente:"Comprador", motivo:"Queja", proceso:"Compra", categoria:"Postventa", subcategoria:"Entrega sin fecha", colaborador:"Marcela Ortiz", area:"Trámites Buyers", nid:"NID-MX-70012", desc:"Comprador se queja de no tener fecha confirmada de entrega tras 3 semanas de espera.", dias:0},
+  {id:"MX-2003", marca:"Tuhabi México", tipoCliente:"Comprador", motivo:"Reclamo", proceso:"Compra", categoria:"Postventa", subcategoria:"Garantía", colaborador:"Marcela Ortiz", area:"Trámites Buyers", nid:"NID-MX-70013", desc:"Reclama filtración de agua en propiedad recién entregada y exige reparación bajo garantía.", dias:1},
+  {id:"MX-2004", marca:"Tuhabi México", tipoCliente:"Comprador", motivo:"Queja", proceso:"Compra", categoria:"Financiamiento", subcategoria:"Documentación incompleta", colaborador:"Marcela Ortiz", area:"Trámites Buyers", nid:"NID-MX-70014", desc:"Se queja de solicitudes repetidas de los mismos documentos por parte de distintos agentes.", dias:2},
+  {id:"MX-2005", marca:"Tuhabi México", tipoCliente:"Comprador", motivo:"Reclamo", proceso:"Compra", categoria:"Financiamiento", subcategoria:"Avalúo con retraso", colaborador:"Marcela Ortiz", area:"Trámites Buyers", nid:"NID-MX-70015", desc:"Avalúo con más de 5 días de retraso, comprador amenaza con desistir de la compra.", dias:3},
+  {id:"MX-2006", marca:"Tuhabi México", tipoCliente:"Comprador", motivo:"Queja", proceso:"Compra", categoria:"Postventa", subcategoria:"Entrega sin fecha", colaborador:"Marcela Ortiz", area:"Trámites Buyers", nid:"NID-MX-70016", desc:"Segundo comprador del mismo proyecto reporta la misma falta de fecha de entrega.", dias:4},
+  {id:"MX-2007", marca:"Tuhabi México", tipoCliente:"Comprador", motivo:"Queja", proceso:"Compra", categoria:"Financiamiento", subcategoria:"Documentación incompleta", colaborador:"Diego Farías", area:"Trámites Buyers", nid:"NID-MX-70017", desc:"Falta comprobante de ingresos actualizado para continuar el trámite de crédito.", dias:5},
+  {id:"MX-2008", marca:"Tuhabi México", tipoCliente:"Comprador", motivo:"Reclamo", proceso:"Compra", categoria:"Postventa", subcategoria:"Garantía", colaborador:"Diego Farías", area:"Trámites Buyers", nid:"NID-MX-70018", desc:"Reclama grietas visibles en fachada detectadas en la inspección final.", dias:6},
+
+  // ===== TUHABI MÉXICO — Sellers =====
+  {id:"MX-3001", marca:"Tuhabi México", tipoCliente:"Vendedor", motivo:"Reclamo", proceso:"Venta", categoria:"Valuación", subcategoria:"Desacuerdo de precio", colaborador:"Paola Jiménez", area:"Trámites Sellers", nid:"NID-MX-71021", desc:"Vendedor no está de acuerdo con la oferta inicial y solicita una segunda valuación.", dias:7},
+  {id:"MX-3002", marca:"Tuhabi México", tipoCliente:"Vendedor", motivo:"Queja", proceso:"Venta", categoria:"Pagos", subcategoria:"Desembolso con retraso", colaborador:"Paola Jiménez", area:"Trámites Sellers", nid:"NID-MX-71022", desc:"Se queja de que el desembolso de la venta lleva 3 días de retraso.", dias:8},
+  {id:"MX-3003", marca:"Tuhabi México", tipoCliente:"Vendedor", motivo:"Reclamo", proceso:"Venta", categoria:"Valuación", subcategoria:"Desacuerdo de precio", colaborador:"Gonzalo Ibarra", area:"Trámites Sellers", nid:"NID-MX-71023", desc:"Vendedor exige revisión de la oferta tras obtener un avalúo externo más alto.", dias:10},
+  {id:"MX-3004", marca:"Tuhabi México", tipoCliente:"Vendedor", motivo:"Queja", proceso:"Venta", categoria:"Documentación", subcategoria:"Firma pendiente", colaborador:"Gonzalo Ibarra", area:"Trámites Sellers", nid:"NID-MX-71024", desc:"Falta la firma del cónyuge en la escritura, el cierre está detenido.", dias:12},
+  {id:"MX-3005", marca:"Tuhabi México", tipoCliente:"Vendedor", motivo:"Reclamo", proceso:"Venta", categoria:"Pagos", subcategoria:"Desembolso con retraso", colaborador:"Gonzalo Ibarra", area:"Trámites Sellers", nid:"NID-MX-71025", desc:"Segundo vendedor reclamando desembolso pendiente hace más de una semana.", dias:15},
+  {id:"MX-3006", marca:"Tuhabi México", tipoCliente:"Vendedor", motivo:"Queja", proceso:"Venta", categoria:"Documentación", subcategoria:"Error notarial", colaborador:"Gonzalo Ibarra", area:"Trámites Sellers", nid:"NID-MX-71026", desc:"Error tipográfico en la escritura pública que requiere corrección notarial.", dias:18},
+
+  // ===== TUHABI MÉXICO — Property y Gestoría =====
+  {id:"MX-4001", marca:"Tuhabi México", tipoCliente:"No identificado", motivo:"Queja", proceso:"Venta", categoria:"Gestoría", subcategoria:"Trámite predial", colaborador:"Iván Castillo", area:"Trámites Inmobiliaria", nid:"NID-MX-72031", desc:"Se queja de la demora en la actualización del impuesto predial ante el municipio.", dias:20},
+  {id:"MX-4002", marca:"Tuhabi México", tipoCliente:"Broker", motivo:"Reclamo", proceso:"Compra", categoria:"Gestoría", subcategoria:"Certificado de libertad", colaborador:"Iván Castillo", area:"Trámites Inmobiliaria", nid:"NID-MX-72032", desc:"Broker reclama que el certificado de libertad de gravamen no se ha tramitado a tiempo.", dias:25},
+  {id:"MX-4003", marca:"Tuhabi México", tipoCliente:"No identificado", motivo:"Queja", proceso:"Venta", categoria:"Property", subcategoria:"Mantenimiento", colaborador:"Laura Núñez", area:"Trámites Inmobiliaria", nid:"NID-MX-72033", desc:"Se reporta falta de mantenimiento en propiedad en inventario antes de su reventa.", dias:28},
+
+  // ===== TUHABI MÉXICO — Entregas y Postventas =====
+  {id:"MX-5001", marca:"Tuhabi México", tipoCliente:"Comprador", motivo:"Reclamo", proceso:"Compra", categoria:"Entregas", subcategoria:"Retraso de llaves", colaborador:"Renata Solís", area:"Entregas y Postventas", nid:"NID-MX-73041", desc:"Reclama que la entrega de llaves lleva más de 10 días de retraso sobre lo pactado.", dias:30},
+  {id:"MX-5002", marca:"Tuhabi México", tipoCliente:"Comprador", motivo:"Queja", proceso:"Compra", categoria:"Postventas", subcategoria:"Desperfecto eléctrico", colaborador:"Renata Solís", area:"Entregas y Postventas", nid:"NID-MX-73042", desc:"Reporta falla eléctrica intermitente detectada la semana de entrega.", dias:35},
+  {id:"MX-5003", marca:"Tuhabi México", tipoCliente:"Comprador", motivo:"Reclamo", proceso:"Compra", categoria:"Entregas", subcategoria:"Inventario incompleto", colaborador:"Renata Solís", area:"Entregas y Postventas", nid:"NID-MX-73043", desc:"El inventario de entrega no coincide con lo pactado en el contrato.", dias:40},
+  {id:"MX-5004", marca:"Tuhabi México", tipoCliente:"Comprador", motivo:"Queja", proceso:"Compra", categoria:"Postventas", subcategoria:"Desperfecto eléctrico", colaborador:"Renata Solís", area:"Entregas y Postventas", nid:"NID-MX-73044", desc:"Segundo comprador del mismo edificio reporta fallas eléctricas similares.", dias:45},
+  {id:"MX-5005", marca:"Tuhabi México", tipoCliente:"Comprador", motivo:"Reclamo", proceso:"Compra", categoria:"Entregas", subcategoria:"Retraso de llaves", colaborador:"Héctor Bravo", area:"Entregas y Postventas", nid:"NID-MX-73045", desc:"Reclama entrega de llaves fuera de la fecha comprometida por escrito.", dias:50},
+
+  // ===== HABI COLOMBIA — Sellers (Ricardo Mora -> riesgo rojo) =====
+  {id:"CO-3001", marca:"Habi Colombia", tipoCliente:"Vendedor", motivo:"Reclamo", proceso:"Venta", categoria:"Pagos", subcategoria:"Suma no consignada", colaborador:"Ricardo Mora", area:"Trámites Sellers", nid:"NID-CO-58231", desc:"El vendedor exige copia del comprobante de pago y explicación sobre por qué no se ha consignado la totalidad del valor de la venta 18 días después del cierre notarial.", dias:55, esDerechoPeticion:true},
+  {id:"CO-3002", marca:"Habi Colombia", tipoCliente:"Vendedor", motivo:"Queja", proceso:"Venta", categoria:"Valuación", subcategoria:"Ajuste de oferta", colaborador:"Ricardo Mora", area:"Trámites Sellers", nid:"NID-CO-58232", desc:"Solicita revisión de la oferta tras un avalúo externo con valor superior.", dias:60, esDerechoPeticion:false},
+  {id:"CO-3003", marca:"Habi Colombia", tipoCliente:"Vendedor", motivo:"Reclamo", proceso:"Venta", categoria:"Pagos", subcategoria:"Desembolso con retraso", colaborador:"Ricardo Mora", area:"Trámites Sellers", nid:"NID-CO-58233", desc:"Reclama desembolso con retraso de 4 días hábiles sobre lo acordado.", dias:65, esDerechoPeticion:false},
+  {id:"CO-3004", marca:"Habi Colombia", tipoCliente:"Vendedor", motivo:"Queja", proceso:"Venta", categoria:"Documentación", subcategoria:"Firma pendiente", colaborador:"Ricardo Mora", area:"Trámites Sellers", nid:"NID-CO-58234", desc:"Falta la firma del cónyuge en la escritura, el trámite está detenido.", dias:70, esDerechoPeticion:false},
+  {id:"CO-3005", marca:"Habi Colombia", tipoCliente:"Vendedor", motivo:"Reclamo", proceso:"Venta", categoria:"Documentación", subcategoria:"Error notarial", colaborador:"Ricardo Mora", area:"Trámites Sellers", nid:"NID-CO-58235", desc:"Error tipográfico en la escritura pública que requiere corrección urgente.", dias:75, esDerechoPeticion:false},
+  {id:"CO-3006", marca:"Habi Colombia", tipoCliente:"Vendedor", motivo:"Queja", proceso:"Venta", categoria:"Pagos", subcategoria:"Desembolso con retraso", colaborador:"Ricardo Mora", area:"Trámites Sellers", nid:"NID-CO-58236", desc:"Otro vendedor con desembolso pendiente desde hace más de una semana.", dias:80, esDerechoPeticion:false},
+  {id:"CO-3007", marca:"Habi Colombia", tipoCliente:"Vendedor", motivo:"Queja", proceso:"Venta", categoria:"Valuación", subcategoria:"Desacuerdo de oferta", colaborador:"Diana Castro", area:"Trámites Sellers", nid:"NID-CO-58237", desc:"No está de acuerdo con la oferta final y solicita reconsideración.", dias:85, esDerechoPeticion:false},
+  {id:"CO-3008", marca:"Habi Colombia", tipoCliente:"Vendedor", motivo:"Reclamo", proceso:"Venta", categoria:"Documentación", subcategoria:"Firma pendiente", colaborador:"Diana Castro", area:"Trámites Sellers", nid:"NID-CO-58238", desc:"Reclama demoras reiteradas en la revisión de documentos de la venta.", dias:90, esDerechoPeticion:false},
+
+  // ===== HABI COLOMBIA — Buyers (Camila Rueda -> riesgo rojo) =====
+  {id:"CO-2001", marca:"Habi Colombia", tipoCliente:"Comprador", motivo:"Reclamo", proceso:"Compra", categoria:"Financiamiento", subcategoria:"Crédito hipotecario negado", colaborador:"Camila Rueda", area:"Trámites Buyers", nid:"NID-CO-58121", desc:"El comprador exige que se le informe por escrito la razón puntual de la negación de su crédito hipotecario, con 20 días transcurridos sin respuesta formal y pérdida de la opción de compra.", dias:0, esDerechoPeticion:true},
+  {id:"CO-2002", marca:"Habi Colombia", tipoCliente:"Comprador", motivo:"Queja", proceso:"Compra", categoria:"Postventa", subcategoria:"Entrega con retraso", colaborador:"Camila Rueda", area:"Trámites Buyers", nid:"NID-CO-58122", desc:"Reporta retraso en la entrega del inmueble frente a la fecha acordada.", dias:0, esDerechoPeticion:false},
+  {id:"CO-2003", marca:"Habi Colombia", tipoCliente:"Comprador", motivo:"Reclamo", proceso:"Compra", categoria:"Financiamiento", subcategoria:"Documentación", colaborador:"Camila Rueda", area:"Trámites Buyers", nid:"NID-CO-58123", desc:"Falta certificado laboral para continuar el trámite de crédito hipotecario.", dias:1, esDerechoPeticion:false},
+  {id:"CO-2004", marca:"Habi Colombia", tipoCliente:"Comprador", motivo:"Queja", proceso:"Compra", categoria:"Postventa", subcategoria:"Desperfecto estructural", colaborador:"Camila Rueda", area:"Trámites Buyers", nid:"NID-CO-58124", desc:"Reporta grietas en un muro de la vivienda recién entregada.", dias:2, esDerechoPeticion:false},
+  {id:"CO-2005", marca:"Habi Colombia", tipoCliente:"Comprador", motivo:"Reclamo", proceso:"Compra", categoria:"Postventa", subcategoria:"Entrega con retraso", colaborador:"Camila Rueda", area:"Trámites Buyers", nid:"NID-CO-58125", desc:"Segundo caso de retraso en entrega del mismo proyecto.", dias:3, esDerechoPeticion:false},
+  {id:"CO-2006", marca:"Habi Colombia", tipoCliente:"Comprador", motivo:"Queja", proceso:"Compra", categoria:"Financiamiento", subcategoria:"Cambio de tasa", colaborador:"Camila Rueda", area:"Trámites Buyers", nid:"NID-CO-58126", desc:"Consulta y se queja por un cambio en la tasa de interés inicialmente pactada.", dias:4, esDerechoPeticion:false},
+
+  // ===== HABI COLOMBIA — Property y Gestoría (sin gerente asignado en el directorio) =====
+  {id:"CO-4001", marca:"Habi Colombia", tipoCliente:"No identificado", motivo:"Queja", proceso:"Venta", categoria:"Gestoría", subcategoria:"Trámite catastral", colaborador:"Andrea Salazar", area:"Trámites Inmobiliaria", nid:"NID-CO-59011", desc:"Se queja de la demora en el trámite catastral necesario para el cierre de la venta.", dias:5, esDerechoPeticion:true},
+  {id:"CO-4002", marca:"Habi Colombia", tipoCliente:"Broker", motivo:"Reclamo", proceso:"Compra", categoria:"Gestoría", subcategoria:"Paz y salvo", colaborador:"Andrea Salazar", area:"Trámites Inmobiliaria", nid:"NID-CO-59012", desc:"Broker reclama que el paz y salvo de administración no se ha gestionado a tiempo.", dias:6, esDerechoPeticion:false},
+
+  // ===== HABI COLOMBIA — Entregas y Postventas =====
+  {id:"CO-5001", marca:"Habi Colombia", tipoCliente:"Comprador", motivo:"Reclamo", proceso:"Compra", categoria:"Entregas", subcategoria:"Retraso de llaves", colaborador:"Julián Torres", area:"Entregas y Postventas", nid:"NID-CO-59101", desc:"Reclama entrega de llaves con más de una semana de retraso sobre lo pactado.", dias:7, esDerechoPeticion:true},
+  {id:"CO-5002", marca:"Habi Colombia", tipoCliente:"Comprador", motivo:"Queja", proceso:"Compra", categoria:"Postventas", subcategoria:"Desperfecto hidráulico", colaborador:"Julián Torres", area:"Entregas y Postventas", nid:"NID-CO-59102", desc:"Reporta fuga de agua detectada en la revisión final antes de la entrega.", dias:8, esDerechoPeticion:false},
+  {id:"CO-5003", marca:"Habi Colombia", tipoCliente:"Comprador", motivo:"Reclamo", proceso:"Compra", categoria:"Entregas", subcategoria:"Inventario incompleto", colaborador:"Julián Torres", area:"Entregas y Postventas", nid:"NID-CO-59103", desc:"El inventario de entrega no coincide con lo especificado en el contrato de compraventa.", dias:10, esDerechoPeticion:false},
+  {id:"CO-5004", marca:"Habi Colombia", tipoCliente:"Comprador", motivo:"Queja", proceso:"Compra", categoria:"Postventas", subcategoria:"Desperfecto hidráulico", colaborador:"Julián Torres", area:"Entregas y Postventas", nid:"NID-CO-59104", desc:"Segundo comprador del mismo edificio reporta fugas de agua similares.", dias:12, esDerechoPeticion:false},
+
+  // ===== ÁREA COMERCIAL — Sellers México y Colombia =====
+  {id:"MX-6001", marca:"Tuhabi México", tipoCliente:"Vendedor", motivo:"Queja", proceso:"Venta", categoria:"Comercial", subcategoria:"Seguimiento de oferta", colaborador:"Fabiola Mendieta", area:"Comercial Sellers", nid:"NID-MX-74051", desc:"Vendedor se queja de falta de seguimiento comercial tras la visita inicial al inmueble.", dias:15},
+  {id:"MX-6002", marca:"Tuhabi México", tipoCliente:"Vendedor", motivo:"Reclamo", proceso:"Venta", categoria:"Comercial", subcategoria:"Promesa de venta", colaborador:"Fabiola Mendieta", area:"Comercial Sellers", nid:"NID-MX-74052", desc:"Reclama que se le prometió un tiempo de venta que no se ha cumplido.", dias:18},
+  {id:"CO-6001", marca:"Habi Colombia", tipoCliente:"Vendedor", motivo:"Queja", proceso:"Venta", categoria:"Comercial", subcategoria:"Seguimiento de oferta", colaborador:"Esteban Rico", area:"Comercial Sellers", nid:"NID-CO-59201", desc:"Se queja de la falta de comunicación del equipo comercial tras la oferta inicial.", dias:20, esDerechoPeticion:true},
+  {id:"CO-6002", marca:"Habi Colombia", tipoCliente:"Vendedor", motivo:"Reclamo", proceso:"Venta", categoria:"Comercial", subcategoria:"Promesa de venta", colaborador:"Esteban Rico", area:"Comercial Sellers", nid:"NID-CO-59202", desc:"Reclama incumplimiento del tiempo de venta prometido por el equipo comercial.", dias:25, esDerechoPeticion:false},
+];
+
+// Calcula la fecha real de cada ticket a partir de "dias" (días atrás desde hoy)
+TICKETS.forEach(t=>{
+  const d = new Date();
+  d.setDate(d.getDate() - (t.dias || 0));
+  t.fecha = d.toISOString().slice(0,10);
+});
+
+// Si hay un CSV importado previamente guardado en este navegador, lo carga en vez de los datos demo
+let usandoDatosGuardados = false;
+try{
+  const cached = localStorage.getItem("habi_tickets_cache");
+  if(cached){
+    const parsed = JSON.parse(cached);
+    if(Array.isArray(parsed) && parsed.length > 0){
+      TICKETS = parsed;
+      usandoDatosGuardados = true;
+    }
+  }
+}catch(e){ /* si falla, se queda con los datos demo */ }
+function guardarTicketsEnCache(){
+  try{
+    // Solo se guardan los tickets que el tablero realmente usa (autorizados),
+    // para no exceder el límite de almacenamiento del navegador (~5MB) con filas
+    // de Brokers u otras áreas que de todas formas se descartan en cada vista.
+    const paraGuardar = TICKETS.filter(isAuthorized);
+    localStorage.setItem("habi_tickets_cache", JSON.stringify(paraGuardar));
+  }catch(e){
+    console.error("Error guardando cache:", e);
+    alert("No se pudieron guardar los tickets en este navegador (probablemente el archivo excede el límite de almacenamiento local). Vas a tener que volver a importar el CSV cada vez que refresques la página.\n\nDetalle: " + e.message);
+  }
+}
+
+// ---------------------------------------------------------------
+// DIRECTORIO DE LÍDERES Y ÁREAS AUTORIZADAS
+// Cualquier área que no esté en este mapa se ignora (viene de BigQuery filtrada).
+// ---------------------------------------------------------------
+const AUTHORIZED_MAP = {
+  "Tuhabi México": {
+    "Trámites Sellers": "Luis Martín Nájera",
+    "Trámites Buyers": "Luis Martín Nájera",
+    "Trámites Inmobiliaria": "Joaquín Muñoz Santos",
+  },
+  "Habi Colombia": {
+    "Trámites Sellers": "Paola Castañeda",
+    "Trámites Buyers": "Viviana Castillo",
+    "Trámites Inmobiliaria": "Viviana Castillo",
+  },
+};
+// ---------------------------------------------------------------
+// COLABORADORES DE APOYO — personas de otras áreas que atienden tickets
+// de Trámites. Sus tickets SÍ cuentan en el volumen del área, pero ellas
+// no aparecen en el ranking ni cuentan como "colaborador en riesgo".
+// Para agregar a alguien: su nombre (sin importar acentos o mayúsculas)
+// y el área de la que viene.
+// ---------------------------------------------------------------
+const COLABORADORES_APOYO = {
+  "Marisol Sanchez Torres": "Contabilidad",
+};
+function normalizarNombre(n){
+  return String(n||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+}
+const APOYO_NORMALIZADO = Object.fromEntries(Object.entries(COLABORADORES_APOYO).map(([k,v])=> [normalizarNombre(k), v]));
+function areaDeApoyo(nombre){ return APOYO_NORMALIZADO[normalizarNombre(nombre)] || null; }
+// "Sin Colaborador", "Sin asignar", "-", "NA"… = no asignado
+function esNombreVacio(n){
+  const v = normalizarNombre(n);
+  return v === "" || v === "-" || v === "na" || v === "n/a" || v === "null" || v.indexOf("sin ") === 0;
+}
+function esAnalistaDeRanking(t){ return t.colaborador && !esNombreVacio(t.colaborador) && !areaDeApoyo(t.colaborador); }
+
+// Ana Alonso: Dirección General / Supervisión México — nivel directivo, no se asigna
+// como gerente operativo de ninguna área ni recibe alertas automáticas de tickets.
+const DIRECCION_GENERAL_MEXICO = "Ana Alonso";
+function getGerente(marca, area){
+  return (AUTHORIZED_MAP[marca] && AUTHORIZED_MAP[marca][area]) || "Sin gerente asignado — definir responsable";
+}
+function isAuthorized(t){
+  // Brokers Habi / Brokers Tuhabi ya no se homologan a la marca directa (ver normalizeMarca),
+  // así que nunca calzan con AUTHORIZED_MAP y quedan excluidos automáticamente aquí.
+  return !!(AUTHORIZED_MAP[t.marca] && AUTHORIZED_MAP[t.marca][t.area]);
+}
+function isActiveTicket(t){
+  return true; // se cuenta el volumen total del mes: closed, hold, open y pending por igual
+}
+
+let filters = {marca:"all", area:"all", cliente:"all", proceso:"all", periodo:"semana_actual", fechaInicio:"", fechaFin:""};
+
+// ---------------------------------------------------------------
+// RISK LOGIC
+// ---------------------------------------------------------------
+// ---------------------------------------------------------------
+// SEMÁFORO BINARIO (verde / rojo) ligado a las metas por área.
+// Las metas son SEMANALES (las mismas de metricas.html) y se ajustan
+// al periodo elegido: en "Semana actual" y "Semana anterior" se usa la meta tal cual;
+// en "Este mes" se multiplica por ~4.6 semanas, etc.
+// null = sin meta (volumen demasiado bajo): seguimiento caso a caso.
+// ---------------------------------------------------------------
+let METAS_SEMANALES = {
+  "Habi Colombia|Trámites Sellers":      {q4: 19,   q1: 15},
+  "Habi Colombia|Trámites Buyers":       {q4: 13,   q1: 11},
+  "Habi Colombia|Trámites Inmobiliaria": {q4: 9,    q1: 8},
+  "Tuhabi México|Trámites Sellers":      {q4: 3.25, q1: 2.75}, // 13 y 11 cada 4 semanas
+  "Tuhabi México|Trámites Buyers":       null,
+  "Tuhabi México|Trámites Inmobiliaria": null,
+};
+let FECHA_CAMBIO_META = "2027-01-01";
+
+// Las metas oficiales viven en la pestaña "Metas" del Sheet (endpoint getMetas).
+// Los valores de arriba solo se usan si la pestaña no responde.
+async function cargarMetasDeNube(){
+  try{
+    const r = await fetch(APPS_SCRIPT_URL + "?action=getMetas&_=" + Date.now(), {cache:"no-store"});
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    const filas = await r.json();
+    if(!Array.isArray(filas) || filas.length === 0) return;
+    const nuevo = Object.assign({}, METAS_SEMANALES); // lo que no esté en la pestaña conserva su respaldo
+    filas.forEach(f=>{
+      if(!f.marca || !f.area) return;
+      const ventana = Number(f.ventana_semanas) || 1;
+      const vig = (f.meta_vigente === null || f.meta_vigente === "") ? null : Number(f.meta_vigente);
+      const sig = (f.meta_siguiente === null || f.meta_siguiente === "") ? vig : Number(f.meta_siguiente);
+      nuevo[f.marca + "|" + f.area] = vig === null ? null : {q4: vig / ventana, q1: sig / ventana};
+    });
+    METAS_SEMANALES = nuevo;
+    if(filas[0].fecha_cambio) FECHA_CAMBIO_META = String(filas[0].fecha_cambio).slice(0,10);
+    renderAll();
+  }catch(err){
+    console.warn("No se pudieron cargar las metas del Sheet; se usan las de respaldo:", err);
+  }
+}
+// Umbral por colaborador: más de 5 quejas por semana = rojo
+const UMBRAL_ANALISTA_SEMANAL = 5;
+
+function metaSemanalDe(marca, area){
+  const m = METAS_SEMANALES[marca + "|" + area];
+  if(!m) return null;
+  return new Date().toISOString().slice(0,10) >= FECHA_CAMBIO_META ? m.q1 : m.q4;
+}
+
+// ---------------------------------------------------------------
+// RANGOS DE FECHA POR PERIODO (semana = lunes a domingo, hora local)
+// ---------------------------------------------------------------
+function isoLocal(d){
+  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+}
+// Devuelve [inicio, fin] en formato AAAA-MM-DD (ambos inclusivos) o null si es todo el histórico
+function rangoPeriodo(p){
+  p = p || filters.periodo;
+  const hoy = new Date(); hoy.setHours(12,0,0,0);
+  const lunes = new Date(hoy); lunes.setDate(hoy.getDate() - ((hoy.getDay()+6) % 7));
+  const addDias = (d,n)=>{ const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+  if(p === "dia") return [isoLocal(hoy), isoLocal(hoy)];
+  if(p === "semana_actual") return [isoLocal(lunes), isoLocal(addDias(lunes,6))];
+  if(p === "semana_anterior") return [isoLocal(addDias(lunes,-7)), isoLocal(addDias(lunes,-1))];
+  if(p === "mes") return [isoLocal(new Date(hoy.getFullYear(), hoy.getMonth(), 1)), isoLocal(new Date(hoy.getFullYear(), hoy.getMonth()+1, 0))];
+  if(p === "anio") return [hoy.getFullYear() + "-01-01", hoy.getFullYear() + "-12-31"];
+  if(p === "personalizada") return [filters.fechaInicio || "0000-01-01", filters.fechaFin || "9999-12-31"];
+  return null;
+}
+
+// Número de semanas que cubre el periodo seleccionado (para ajustar las metas semanales)
+function semanasDelPeriodo(){
+  const p = filters.periodo;
+  const spanDatos = Math.max(1, ...TICKETS.filter(isAuthorized).map(t=> (t.dias||0) + 1));
+  const hoy = new Date();
+  if(p === "dia") return 1/7;
+  if(p === "semana_actual" || p === "semana_anterior") return 1;
+  if(p === "mes") return Math.min(hoy.getDate(), spanDatos) / 7;
+  if(p === "anio"){
+    const diaDelAnio = Math.floor((new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()) - new Date(hoy.getFullYear(),0,1)) / 86400000) + 1;
+    return Math.min(diaDelAnio, spanDatos) / 7;
+  }
+  if(p === "personalizada" && filters.fechaInicio && filters.fechaFin){
+    const d = (new Date(filters.fechaFin) - new Date(filters.fechaInicio)) / 86400000 + 1;
+    return Math.max(1, d) / 7;
+  }
+  return spanDatos / 7;
+}
+
+function umbralArea(marca, area){
+  const m = metaSemanalDe(marca, area);
+  return m === null ? null : Math.max(1, Math.round(m * semanasDelPeriodo()));
+}
+function textoPeriodo(){
+  const sel = document.getElementById("filterPeriodo");
+  return sel ? sel.options[sel.selectedIndex].text.toLowerCase() : "periodo actual";
+}
+function umbralAnalista(){
+  return Math.max(1, Math.round(UMBRAL_ANALISTA_SEMANAL * semanasDelPeriodo()));
+}
+
+function analystZone(n){
+  return n > umbralAnalista() ? "red" : "green";
+}
+function areaZone(n, marca, area){
+  const u = umbralArea(marca, area);
+  if(u === null) return "none";
+  return n > u ? "red" : "green";
+}
+const ZONE_COLOR = {green:"var(--green)", red:"var(--red)", none:"var(--text-dim)"};
+const ZONE_LABEL_AREA = {green:"En meta", red:"Fuera de meta", none:"Seguimiento caso a caso"};
+const ZONE_LABEL_ANALYST = {green:"Verde", red:"Rojo — Riesgo individual"};
+
+function enPeriodo(t){
+  const r = rangoPeriodo();
+  if(!r) return true;
+  const fecha = String(t.fecha || "").slice(0,10); // solo AAAA-MM-DD, ignora la hora
+  if(!fecha) return false;
+  return fecha >= r[0] && fecha <= r[1];
+}
+
+const MESES_CORTOS = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+function fechaCorta(iso){ const [y,m,d] = iso.split("-"); return parseInt(d,10) + " " + MESES_CORTOS[parseInt(m,10)-1]; }
+function actualizarRangoTxt(){
+  const el = document.getElementById("rangoPeriodoTxt");
+  if(!el) return;
+  const r = rangoPeriodo();
+  if(!r || r[0] === "0000-01-01" || r[1] === "9999-12-31"){ el.textContent = ""; return; }
+  el.textContent = r[0] === r[1] ? fechaCorta(r[0]) : fechaCorta(r[0]) + " – " + fechaCorta(r[1]);
+}
+
+function applyFilters(list){
+  return list.filter(t=>
+    isAuthorized(t) &&
+    isActiveTicket(t) &&
+    (filters.marca==="all" || t.marca===filters.marca) &&
+    (filters.area==="all" || t.area===filters.area) &&
+    (filters.cliente==="all" || t.tipoCliente===filters.cliente) &&
+    (filters.proceso==="all" || t.proceso===filters.proceso) &&
+    enPeriodo(t)
+  );
+}
+
+function normalizeKey(s){
+  return String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"").trim();
+}
+// Acceso por letra de columna (A, B, C... D, I, K, L, M...) para fuentes tipo Google Sheet
+// sin encabezados confiables. Usa el orden de aparición de las columnas en la fila.
+function letterToIndex(letter){
+  let n = 0;
+  for(const ch of String(letter).toUpperCase()){
+    n = n*26 + (ch.charCodeAt(0) - 64);
+  }
+  return n - 1; // 0-based
+}
+function getByLetter(obj, letter){
+  const values = Object.values(obj);
+  const v = values[letterToIndex(letter)];
+  return isBlank(v) ? null : String(v).trim();
+}
+// Trata como "vacío" los valores nulos típicos que llegan de BigQuery/pandas al exportar CSV
+function isBlank(v){
+  if(v === undefined || v === null) return true;
+  const s = String(v).trim().toLowerCase();
+  return s === "" || s === "nan" || s === "null" || s === "none" || s === "n/a" || s === "na" || s === "-";
+}
+// Normaliza mayúsculas/espacios para que "margarita" y "MARGARITA" cuenten como la misma persona
+function titleCaseName(s){
+  return String(s).trim().replace(/\s+/g," ").toLowerCase()
+    .replace(/(^|\s|-)([a-záéíóúñü])/g, (m,sep,c)=> sep + c.toUpperCase());
+}
+
+// ---------------------------------------------------------------
+// DICCIONARIO DE HOMOLOGACIÓN DE COLABORADORES
+// Se guarda en localStorage (rápido) Y en la nube vía Apps Script (para que
+// persista incluso cuando el navegador aísla el almacenamiento, como en Google Sites).
+// ---------------------------------------------------------------
+let COLAB_ALIASES = {}; // { "aliascomoloescribieron_normalizado": "Nombre Real" }
+function loadColabAliases(){
+  try{
+    const raw = localStorage.getItem("habi_colab_aliases");
+    COLAB_ALIASES = raw ? JSON.parse(raw) : {};
+  }catch(e){ COLAB_ALIASES = {}; }
+}
+function saveColabAliases(){
+  try{ localStorage.setItem("habi_colab_aliases", JSON.stringify(COLAB_ALIASES)); }catch(e){}
+}
+async function guardarDiccionarioEnNube(){
+  const response = await fetch(APPS_SCRIPT_URL, {
+    method: "POST",
+    headers: {"Content-Type": "text/plain;charset=utf-8"},
+    body: JSON.stringify({action: "saveDict", dict: COLAB_ALIASES})
+  });
+  if(!response.ok) throw new Error("Respuesta HTTP " + response.status);
+  return response.json();
+}
+async function cargarDiccionarioDeNube(){
+  const response = await fetch(APPS_SCRIPT_URL + "?action=getDict&_=" + Date.now(), {cache: "no-store"});
+  if(!response.ok) throw new Error("Respuesta HTTP " + response.status);
+  return response.json();
+}
+function resolveColabAlias(name){
+  const key = normalizeKey(name);
+  return COLAB_ALIASES[key] || name;
+}
+loadColabAliases();
+TICKETS.forEach(t=>{ t.colaborador = resolveColabAlias(t.colaborador); });
+
+// ---------------------------------------------------------------
+// CORRECCIONES MANUALES POR TICKET (reasignar analista / corregir área)
+// Se guardan por separado del dato crudo de BigQuery, y se reaplican
+// automáticamente cada vez que llegan datos nuevos (cada 12h), para que
+// una corrección manual no se pierda cuando BigQuery vuelve a sincronizar.
+// ---------------------------------------------------------------
+let CORRECCIONES = {}; // { ticketId: { area?: "...", colaborador?: "..." } }
+function loadCorrecciones(){
+  try{
+    const raw = localStorage.getItem("habi_correcciones");
+    CORRECCIONES = raw ? JSON.parse(raw) : {};
+  }catch(e){ CORRECCIONES = {}; }
+}
+function saveCorrecciones(){
+  try{ localStorage.setItem("habi_correcciones", JSON.stringify(CORRECCIONES)); }catch(e){}
+}
+async function guardarCorreccionesEnNube(){
+  const response = await fetch(APPS_SCRIPT_URL, {
+    method: "POST",
+    headers: {"Content-Type": "text/plain;charset=utf-8"},
+    body: JSON.stringify({action: "saveCorrections", corrections: CORRECCIONES})
+  });
+  if(!response.ok) throw new Error("Respuesta HTTP " + response.status);
+  return response.json();
+}
+async function cargarCorreccionesDeNube(){
+  const response = await fetch(APPS_SCRIPT_URL + "?action=getCorrections&_=" + Date.now(), {cache: "no-store"});
+  if(!response.ok) throw new Error("Respuesta HTTP " + response.status);
+  return response.json();
+}
+function aplicarCorrecciones(){
+  TICKETS.forEach(t=>{
+    const c = CORRECCIONES[t.id];
+    if(!c) return;
+    if(c.area) t.area = c.area;
+    if(c.colaborador) t.colaborador = c.colaborador;
+  });
+}
+function registrarCorreccion(ticketId, campos){
+  CORRECCIONES[ticketId] = {...(CORRECCIONES[ticketId]||{}), ...campos};
+  saveCorrecciones();
+  guardarCorreccionesEnNube().catch(err=> console.warn("No se pudo sincronizar la corrección en la nube:", err));
+}
+loadCorrecciones();
+
+// Homologa variantes reales de la columna "empresa" a los nombres canónicos de marca
+function normalizeMarca(raw){
+  if(isBlank(raw)) return raw;
+  const v = normalizeKey(raw);
+  if(v.includes("brokers")) return String(raw).trim(); // NO se homologa: "Brokers Habi"/"Brokers Tuhabi" deben excluirse, no contar como marca directa
+  if(v.includes("tuhabi")) return "Tuhabi México";
+  if(v.includes("habi")) return "Habi Colombia";
+  return String(raw).trim();
+}
+const FIELD_ALIASES = {
+  id:          ["id","ticketid","interaccionid","numero","numeroticket","idticket"],
+  marca:       ["marca","brand","empresa"],
+  tipoCliente: ["tipodecliente","tipocliente","clienttype","customertype"],
+  motivo:      ["motivo","tipodecaso","casetype","reason"],
+  proceso:     ["proceso","process"],
+  categoria:   ["categoria","tipodeproblema","category","problema"],
+  subcategoria:["subcategoria","subcategory","detalle"],
+  colaborador: ["colaborador","analista","assignee","agente","agent","nombredelcolaborador","asignadoa","equiposolucion","responsable"],
+  area:        ["arearesponsable","area","group","grupo","departamento"],
+  nid:         ["nid","identificador","idpropiedad","propertyid","idnegocio"],
+  desc:        ["descripcion","desc","subject","asunto","summary","description"],
+  fecha:       ["fecha","date","fechacreacion","createdat"],
+  esDerechoPeticion: ["derechodepeticion","esderechodepeticion","pqr"],
+  estado:      ["estado","status"],
+};
+function resolveAlias(key){
+  const nk = normalizeKey(key);
+  for(const field in FIELD_ALIASES){
+    if(FIELD_ALIASES[field].includes(nk)) return field;
+  }
+  return null;
+}
+// Busca el primer valor no vacío recorriendo grupos de alias en orden de prioridad
+function getFirstVal(obj, aliasGroups){
+  for(const aliases of aliasGroups){
+    for(const key in obj){
+      if(aliases.includes(normalizeKey(key)) && !isBlank(obj[key])){
+        return String(obj[key]).trim();
+      }
+    }
+  }
+  return null;
+}
+function rawObjToTicket(obj, idx){
+  const t = {id:null, marca:"—", tipoCliente:"No identificado", motivo:"Queja", proceso:"—", categoria:"—", subcategoria:"—", colaborador:"Sin asignar", area:"—", nid:"—", desc:"", fecha:null, esDerechoPeticion:false, estado:null};
+  for(const key in obj){
+    const field = resolveAlias(key);
+    if(field && !isBlank(obj[key])){
+      t[field] = String(obj[key]).trim();
+    }
+  }
+  // Reglas de prioridad / valores por defecto específicas de BigQuery (interaccion_id, asignado_a, etc.)
+  t.id = getFirstVal(obj, [["id","ticket","ticketid","interaccionid"]]) || ("IMP-" + (idx+1) + "-" + Math.floor(Math.random()*9000+1000));
+  t.marca = normalizeMarca(getFirstVal(obj, [["marca","brand","empresa"]]) || t.marca);
+  t.nid = getFirstVal(obj, [["nid","identificador","idpropiedad","propertyid","idnegocio"]]) || getByLetter(obj,"D") || "N/A";
+  t.area = getFirstVal(obj, [["arearesponsable","area","group","grupo","departamento"], ["infra"]]) || t.area;
+  const colabRaw = getFirstVal(obj, [["colaborador","nombrecolaborador","nombredelcolaborador"]]) || getByLetter(obj,"I");
+  t.colaborador = (colabRaw && !esNombreVacio(colabRaw)) ? resolveColabAlias(titleCaseName(colabRaw)) : "Sin asignar";
+  t.categoria = getFirstVal(obj, [["categoria","tipodeproblema","category","problema"]]) || "Sin categoría";
+  t.subcategoria = getFirstVal(obj, [["subcategoria","subcategory","detalle"]]) || "Sin subcategoría";
+  t.motivo = getFirstVal(obj, [["motivo","tipodecaso","casetype","reason"]]) || t.motivo;
+  t.resumenIA = getFirstVal(obj, [["segundoresumenia"], ["primerresumenia"], ["resumen"], ["asunto","subject"]]) || getByLetter(obj,"M") || getByLetter(obj,"L") || "SIN INFORMACIÓN";
+  t.estado = getFirstVal(obj, [["estado","status"]]);
+
+  if(typeof t.esDerechoPeticion === "string") t.esDerechoPeticion = ["true","si","sí","1","yes"].includes(t.esDerechoPeticion.toLowerCase());
+  if(t.fecha){
+    const parsed = new Date(t.fecha);
+    t.dias = isNaN(parsed) ? 0 : Math.max(0, Math.round((Date.now() - parsed.getTime()) / 86400000));
+  } else {
+    t.dias = 0;
+    t.fecha = new Date().toISOString().slice(0,10);
+  }
+  return t;
+}
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwMFgpkJtXR4JQwJe211DyTrMir3UsUO6IDcSGqCGqkP2MkXe4BHzqoLpD7soeMBWUy/exec";
+async function cargarTicketsDeNube(){
+  const response = await fetch(APPS_SCRIPT_URL + "?action=getTickets&_=" + Date.now(), {cache: "no-store"});
+  if(!response.ok) throw new Error("Respuesta HTTP " + response.status);
+  return response.json();
+}
+
+// =====================================================================
+// FIN DEL BLOQUE COPIADO. De aquí para abajo: solo dibujo del boceto.
+// Las cifras del periodo salen de applyFilters(TICKETS) y umbralArea(),
+// igual que en index.html, para que los números coincidan.
+// =====================================================================
+const AREAS_6 = [
+  {marca:"Habi Colombia", area:"Trámites Sellers",      pais:"Colombia"},
+  {marca:"Habi Colombia", area:"Trámites Buyers",       pais:"Colombia"},
+  {marca:"Habi Colombia", area:"Trámites Inmobiliaria", pais:"Colombia"},
+  {marca:"Tuhabi México", area:"Trámites Sellers",      pais:"México"},
+  {marca:"Tuhabi México", area:"Trámites Buyers",       pais:"México"},
+  {marca:"Tuhabi México", area:"Trámites Inmobiliaria", pais:"México"},
+];
+const PAIS = {"Habi Colombia":"Colombia","Tuhabi México":"México"};
+const etiqueta = (marca, area)=> area + " " + PAIS[marca];
+const k = (marca, area)=> marca + "|" + area;
+let fuenteDatos = "demo";
+let areaSel = null;
+
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function addDiasISO(iso, n){ const d = new Date(iso+"T12:00:00"); d.setDate(d.getDate()+n); return isoLocal(d); }
+function diasEntre(a, b){ return Math.round((new Date(b+"T12:00:00") - new Date(a+"T12:00:00"))/86400000); }
+function fechaDe(t){ return String(t.fecha||"").slice(0,10); }
+function nidValido(n){ return n && !isBlank(n) && n !== "—" && n !== "N/A"; }
+
+// Tickets autorizados (mismo criterio que applyFilters) en un rango arbitrario, respetando el filtro de marca
+function enRango(r){
+  return TICKETS.filter(t=> isAuthorized(t) && isActiveTicket(t) &&
+    (filters.marca==="all" || t.marca===filters.marca) &&
+    fechaDe(t) >= r[0] && fechaDe(t) <= r[1]);
+}
+// Tramo comparable del periodo anterior: semana actual → mismos días de la semana pasada, etc.
+function rangoAnterior(){
+  const r = rangoPeriodo(); const hoy = isoLocal(new Date());
+  const fin = r[1] > hoy ? hoy : r[1];
+  if(filters.periodo === "mes"){
+    const a = new Date(r[0]+"T12:00:00"); a.setMonth(a.getMonth()-1);
+    const ini = isoLocal(a);
+    return [ini, addDiasISO(ini, diasEntre(r[0], fin))];
+  }
+  return [addDiasISO(r[0], -7), addDiasISO(fin, -7)];
+}
+function textoAnterior(){
+  return {semana_actual:"mismos días de la semana pasada", semana_anterior:"la semana previa", mes:"mismo tramo del mes pasado"}[filters.periodo];
+}
+function deltaHTML(n, prev, corto){
+  const d = n - prev;
+  if(d === 0) return `<span class="delta flat">= ${corto?"":"igual"}</span>`;
+  const pct = prev > 0 ? ` (${d>0?"+":""}${Math.round(d/prev*100)}%)` : "";
+  return `<span class="delta ${d>0?"up":"down"}">${d>0?"▲ +":"▼ "}${d}${corto?"":pct}</span>`;
+}
+// Semanas (lunes) que terminan en la semana del periodo elegido
+function semanas(n){
+  const r = rangoPeriodo();
+  const d = new Date(r[0]+"T12:00:00"); d.setDate(d.getDate() - ((d.getDay()+6)%7));
+  const lunes = isoLocal(d); const out = [];
+  for(let i=n-1;i>=0;i--) out.push(addDiasISO(lunes, -7*i));
+  return out;
+}
+function conteoSemanal(lunesList, marca, area){
+  return lunesList.map(l=> TICKETS.filter(t=> isAuthorized(t) && t.marca===marca && t.area===area && fechaDe(t)>=l && fechaDe(t)<=addDiasISO(l,6)).length);
+}
+function zonaRatio(n, u){
+  if(u === null) return "none";
+  if(n <= u) return "ok";
+  return n/u <= 1.25 ? "warn" : "alert";
+}
+
+// ------------------------------- cálculo -------------------------------
+function calcular(){
+  const actual = applyFilters(TICKETS);                 // ← mismas cifras que index.html
+  const rPrev = rangoAnterior();
+  const previo = enRango(rPrev);
+  const visibles = AREAS_6.filter(a=> filters.marca==="all" || a.marca===filters.marca);
+
+  const areas = visibles.map(a=>{
+    const tk = actual.filter(t=> t.marca===a.marca && t.area===a.area);
+    const prev = previo.filter(t=> t.marca===a.marca && t.area===a.area).length;
+    const umbral = umbralArea(a.marca, a.area);
+    const exceso = umbral === null ? 0 : Math.max(0, tk.length/umbral - 1);
+    const crec = Math.max(0, tk.length - prev) / Math.max(1, prev);
+    return {...a, tickets:tk, n:tk.length, prev, umbral, exceso, crec,
+      prioridad: tk.length * (1+exceso) * (1+crec) * (umbral===null?0.5:1)};
+  });
+  // Rojo solo para las 2 áreas fuera de meta con más prioridad
+  const rojas = areas.filter(a=> a.umbral!==null && a.n > a.umbral).sort((x,y)=> y.prioridad-x.prioridad).slice(0,2).map(a=>k(a.marca,a.area));
+  areas.forEach(a=>{
+    a.estado = a.umbral===null ? "none" : a.n <= a.umbral ? "ok" : rojas.includes(k(a.marca,a.area)) ? "alert" : "warn";
+  });
+
+  // Focos: área × categoría
+  const focos = [];
+  areas.forEach(a=>{
+    const porCat = {};
+    a.tickets.forEach(t=>{ (porCat[t.categoria||"Sin categoría"] ||= []).push(t); });
+    Object.entries(porCat).forEach(([cat, tk])=>{
+      const prev = previo.filter(t=> t.marca===a.marca && t.area===a.area && (t.categoria||"Sin categoría")===cat).length;
+      const top = (campo, filtro)=>{
+        const c = {}; tk.filter(filtro||(()=>true)).forEach(t=>{ c[t[campo]] = (c[t[campo]]||0)+1; });
+        const e = Object.entries(c).sort((x,y)=> y[1]-x[1])[0];
+        return e ? {nombre:e[0], n:e[1]} : null;
+      };
+      const sub = top("subcategoria");
+      const colab = top("colaborador", esAnalistaDeRanking);
+      const nids = {}; tk.forEach(t=>{ if(nidValido(t.nid)) nids[t.nid]=(nids[t.nid]||0)+1; });
+      const reinc = Object.values(nids).filter(v=> v>1).length;
+      const dp = tk.filter(t=> t.esDerechoPeticion===true).length;
+      const share = tk.length / Math.max(1, a.n);
+      const crec = Math.max(0, tk.length-prev)/Math.max(1,prev);
+      const score = tk.length * (1+a.exceso) * (1+crec) * (1+0.5*share) + 2*reinc + 3*dp;
+      focos.push({area:a, cat, tickets:tk, n:tk.length, prev, sub, colab, reinc, dp, share, score});
+    });
+  });
+  focos.sort((x,y)=> y.score - x.score);
+  return {actual, areas, focos: focos.slice(0,5), rPrev};
+}
+
+// ------------------------------- dibujo -------------------------------
+function sparkSVG(vals, meta){
+  const W=160, H=34, max = Math.max(1, meta||0, ...vals) * 1.1;
+  const x = i=> (i/(vals.length-1))*W, y = v=> H - 3 - (v/max)*(H-6);
+  const pts = vals.map((v,i)=> `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  const metaLine = meta ? `<line x1="0" x2="${W}" y1="${y(meta)}" y2="${y(meta)}" stroke="#8A8699" stroke-dasharray="3 3" stroke-width="1"/>` : "";
+  const last = vals.length-1;
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${metaLine}
+    <polyline points="${pts}" fill="none" stroke="#6A06FA" stroke-width="1.8" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+    <circle cx="${x(last)}" cy="${y(vals[last])}" r="2.6" fill="#6A06FA"/></svg>`;
+}
+const ESTADO_TXT = {ok:"En meta", warn:"Fuera de meta", alert:"Prioridad", none:"Sin meta"};
+const ESTADO_COLOR = {ok:"var(--ok)", warn:"var(--warn)", alert:"var(--alert)", none:"var(--none)"};
+
+function dibujarFranja(c){
+  const lunes = semanas(8);
+  document.getElementById("strip").innerHTML = c.areas.map(a=>{
+    const metaSem = metaSemanalDe(a.marca, a.area);
+    const vals = conteoSemanal(lunes, a.marca, a.area);
+    const pct = a.umbral ? Math.min(100, a.n/a.umbral*100) : 0;
+    return `<button class="tile ${areaSel===k(a.marca,a.area)?"sel":""}" data-k="${esc(k(a.marca,a.area))}"
+        title="${esc(etiqueta(a.marca,a.area))}: ${a.n} quejas${a.umbral!==null?" · meta "+a.umbral:""} · ${a.prev} en ${textoAnterior()}">
+      <div class="t-pais">${a.pais}</div>
+      <div class="t-area">${a.area.replace("Trámites ","")}</div>
+      <div class="t-row"><span class="t-n num" style="color:${a.estado==="alert"?"var(--alert)":"var(--ink)"}">${a.n}</span>
+        <span class="t-meta">${a.umbral===null ? "sin meta" : "/ meta " + a.umbral}</span></div>
+      <div class="t-bar"><i style="width:${pct}%;background:${ESTADO_COLOR[a.estado]}"></i></div>
+      <div class="t-foot"><span class="pill ${a.estado}">${ESTADO_TXT[a.estado]}</span>${deltaHTML(a.n, a.prev, true)}</div>
+      ${sparkSVG(vals, metaSem ? Math.max(1, Math.round(metaSem)) : null)}
+    </button>`;
+  }).join("");
+  document.querySelectorAll(".tile").forEach(el=> el.addEventListener("click", ()=>{
+    const [marca, area] = el.dataset.k.split("|");
+    abrirArea(marca, area);
+  }));
+  const fuera = c.areas.filter(a=> a.estado==="warn"||a.estado==="alert").length;
+  document.getElementById("hintEstado").textContent = `${fuera} de ${c.areas.length} fuera de meta · flecha vs ${textoAnterior()}`;
+}
+
+function dibujarFocos(c){
+  const el = document.getElementById("focos");
+  if(!c.focos.length){ el.innerHTML = `<div class="empty">Sin quejas en este periodo para las áreas de Trámites.</div>`; return; }
+  el.innerHTML = c.focos.map((f,i)=>{
+    const chips = [];
+    if(f.area.umbral!==null && f.area.n > f.area.umbral) chips.push(`<span class="chip hot">Área ${Math.round(f.area.exceso*100)}% sobre meta</span>`);
+    if(f.area.n > 1) chips.push(`<span class="chip">${Math.round(f.share*100)}% de las quejas del área</span>`);
+    if(f.colab && f.colab.n >= 2) chips.push(`<span class="chip person" data-colab="${esc(f.colab.nombre)}" data-k="${esc(k(f.area.marca,f.area.area))}">👤 ${esc(f.colab.nombre)} concentra ${f.colab.n}</span>`);
+    if(f.reinc) chips.push(`<span class="chip hot">${f.reinc} NID reincidente${f.reinc>1?"s":""}</span>`);
+    if(f.dp) chips.push(`<span class="chip hot">${f.dp} derecho${f.dp>1?"s":""} de petición</span>`);
+    return `<div class="foco ${i===0?"top":""}">
+      <div class="rank">${i+1}</div>
+      <div>
+        <div class="f-where">${esc(etiqueta(f.area.marca, f.area.area))}</div>
+        <div class="f-what">${esc(f.cat)}${f.sub && f.sub.nombre!==f.cat ? ` <span>· ${esc(f.sub.nombre)}${f.sub.n<f.n?` (${f.sub.n})`:""}</span>` : ""}</div>
+        <div class="chips">${chips.join("")}</div>
+      </div>
+      <div class="f-num"><div class="n num">${f.n}</div><div class="l">${f.n===1?"queja":"quejas"}</div>${deltaHTML(f.n, f.prev)}
+        <button data-foco="${i}">Ver tickets →</button></div>
+    </div>`;
+  }).join("");
+  el.querySelectorAll("button[data-foco]").forEach(b=> b.addEventListener("click", ()=>{
+    const f = c.focos[+b.dataset.foco];
+    abrirTickets(etiqueta(f.area.marca,f.area.area) + " · " + f.cat, f.cat, f.tickets);
+  }));
+  el.querySelectorAll(".chip.person").forEach(ch=> ch.addEventListener("click", ()=>{
+    const [marca, area] = ch.dataset.k.split("|");
+    const tk = c.actual.filter(t=> t.marca===marca && t.area===area && t.colaborador===ch.dataset.colab);
+    abrirTickets(etiqueta(marca,area) + " · Colaborador", ch.dataset.colab, tk);
+  }));
+  document.getElementById("hintFocos").textContent = `Top ${c.focos.length} de área × categoría · ${textoPeriodo()}`;
+}
+
+function dibujarLaterales(c){
+  const dp = c.actual.filter(t=> t.esDerechoPeticion===true);
+  document.getElementById("cardDP").innerHTML = `
+    <div class="mini-title">Derechos de petición (Colombia)<span class="big num" style="color:${dp.length?"var(--alert)":"var(--ink-3)"}">${dp.length}</span></div>
+    ${dp.slice(0,4).map(t=>`<div class="list-row"><span><b>${esc(t.id)}</b> · ${esc(t.area)}<br><span class="muted">${esc(t.categoria)} · ${esc(t.colaborador)}</span></span><span class="muted">${fechaCorta(fechaDe(t))}</span></div>`).join("") || `<div class="muted" style="font-size:12px;color:var(--ink-3)">Ninguno en el periodo.</div>`}`;
+
+  const l8 = semanas(8);
+  const ventana = enRango([l8[0], addDiasISO(l8[7],6)]);
+  const porNid = {};
+  ventana.forEach(t=>{ if(nidValido(t.nid)) (porNid[t.nid] ||= []).push(t); });
+  const reinc = Object.entries(porNid).filter(([,v])=> v.length>1).sort((a,b)=> b[1].length-a[1].length);
+  document.getElementById("cardReinc").innerHTML = `
+    <div class="mini-title">NID con 2+ quejas<span class="big num">${reinc.length}</span></div>
+    ${reinc.slice(0,4).map(([nid,v])=>`<div class="list-row"><span><b>${esc(nid)}</b><br><span class="muted">${esc(etiqueta(v[0].marca,v[0].area))}</span></span><b class="num">${v.length}</b></div>`).join("") || `<div style="font-size:12px;color:var(--ink-3)">Sin reincidencias en las últimas 8 semanas.</div>`}`;
+
+  const sinAsignar = c.actual.filter(t=> esNombreVacio(t.colaborador)).length;
+  document.getElementById("opSinAsignar").textContent = sinAsignar || "";
+}
+
+function dibujarHeat(c){
+  // Semanas del trimestre en curso (desde el lunes de la semana que contiene el día 1 del trimestre)
+  const hoy = new Date(); const q0 = new Date(hoy.getFullYear(), Math.floor(hoy.getMonth()/3)*3, 1, 12);
+  q0.setDate(q0.getDate() - ((q0.getDay()+6)%7));
+  const lunesHoy = new Date(hoy); lunesHoy.setHours(12); lunesHoy.setDate(hoy.getDate() - ((hoy.getDay()+6)%7));
+  const lunes = []; for(let d=new Date(q0); d<=lunesHoy; d.setDate(d.getDate()+7)) lunes.push(isoLocal(d));
+  const cur = isoLocal(lunesHoy);
+  const head = `<tr><th></th>${lunes.map(l=>`<th>${fechaCorta(l)}</th>`).join("")}</tr>`;
+  const rows = c.areas.map(a=>{
+    const m = metaSemanalDe(a.marca, a.area);
+    const u = m===null ? null : Math.max(1, Math.round(m));
+    const vals = conteoSemanal(lunes, a.marca, a.area);
+    return `<tr><th class="row"><small>${a.pais}</small>${a.area}</th>${vals.map((v,i)=>{
+      const z = zonaRatio(v, u);
+      return `<td class="h-${z} num ${lunes[i]===cur?"h-cur":""}" title="Semana del ${fechaCorta(lunes[i])}: ${v} quejas${u!==null?" · meta "+u:""}">${v}</td>`;
+    }).join("")}</tr>`;
+  }).join("");
+  document.getElementById("heat").innerHTML = head + rows;
+  const rachas = c.areas.map(a=>{
+    const m = metaSemanalDe(a.marca,a.area); if(m===null) return null;
+    const vals = conteoSemanal(lunes.filter(l=> l!==cur), a.marca, a.area); let r=0;
+    for(let i=vals.length-1;i>=0 && vals[i] > Math.max(1,Math.round(m));i--) r++;
+    return r>=3 ? `${a.area.replace("Trámites ","")} ${a.pais}: ${r} semanas seguidas fuera` : null;
+  }).filter(Boolean);
+  document.getElementById("hintHeat").textContent = rachas.length ? rachas.join(" · ") : "Ningún área lleva 3+ semanas seguidas fuera de meta";
+}
+
+// ------------------------------- detalle -------------------------------
+function abrirDrawer(crumbs, title, html){
+  document.getElementById("dCrumbs").textContent = crumbs;
+  document.getElementById("dTitle").textContent = title;
+  document.getElementById("dBody").innerHTML = html;
+  document.getElementById("drawer").classList.add("open");
+  document.getElementById("drawerBg").classList.add("open");
+  document.getElementById("drawer").setAttribute("aria-hidden","false");
+}
+function cerrarDrawer(){
+  document.getElementById("drawer").classList.remove("open");
+  document.getElementById("drawerBg").classList.remove("open");
+  document.getElementById("drawer").setAttribute("aria-hidden","true");
+}
+function barras(tk, campo, filtro){
+  const c = {}; tk.filter(filtro||(()=>true)).forEach(t=>{ c[t[campo]] = (c[t[campo]]||0)+1; });
+  const e = Object.entries(c).sort((a,b)=> b[1]-a[1]); const max = e.length ? e[0][1] : 1;
+  return e.map(([n,v])=>`<div class="bar-row"><span>${esc(n)}</span><span class="bar"><i style="width:${v/max*100}%"></i></span><b class="num">${v}</b></div>`).join("") || `<div style="color:var(--ink-3);font-size:12px">Sin datos.</div>`;
+}
+function ticketsHTML(tk){
+  return tk.slice().sort((a,b)=> fechaDe(b).localeCompare(fechaDe(a))).map(t=>`<div class="tk">
+    <div class="tk-h"><span>${esc(t.id)} · ${esc(t.subcategoria)}</span><span style="color:var(--ink-3)">${fechaCorta(fechaDe(t))}</span></div>
+    <div style="color:var(--ink-3);font-size:11.5px;margin-top:2px">${esc(t.colaborador)} · NID ${esc(t.nid)}${t.esDerechoPeticion===true?' · <b style="color:var(--alert)">Derecho de petición</b>':""}</div>
+    <p>${esc(t.resumenIA && t.resumenIA!=="SIN INFORMACIÓN" ? t.resumenIA : (t.desc||""))}</p></div>`).join("");
+}
+function abrirArea(marca, area){
+  areaSel = k(marca, area);
+  const tk = applyFilters(TICKETS).filter(t=> t.marca===marca && t.area===area);
+  abrirDrawer(textoPeriodo() + " · Gerente: " + getGerente(marca, area), etiqueta(marca, area),
+    `<h3>Categorías</h3>${barras(tk,"categoria")}
+     <h3>Subcategorías</h3>${barras(tk,"subcategoria")}
+     <h3>Colaboradores</h3>${barras(tk,"colaborador", esAnalistaDeRanking)}
+     <h3>Tickets (${tk.length})</h3>${ticketsHTML(tk)}`);
+  render();
+}
+function abrirTickets(crumbs, title, tk){
+  abrirDrawer(crumbs, title, `<h3>Subcategorías</h3>${barras(tk,"subcategoria")}<h3>Colaboradores</h3>${barras(tk,"colaborador", esAnalistaDeRanking)}<h3>Tickets (${tk.length})</h3>${ticketsHTML(tk)}`);
+}
+document.getElementById("dClose").addEventListener("click", ()=>{ cerrarDrawer(); areaSel=null; render(); });
+document.getElementById("drawerBg").addEventListener("click", ()=>{ cerrarDrawer(); areaSel=null; render(); });
+document.addEventListener("keydown", e=>{ if(e.key==="Escape"){ cerrarDrawer(); areaSel=null; render(); } });
+
+// ------------------------------- controles -------------------------------
+function textoPeriodo(){ // sustituye a la versión de index.html, que lee el <select> que aquí no existe
+  return {semana_actual:"Semana actual", semana_anterior:"Semana anterior", mes:"Este mes"}[filters.periodo] || "Periodo";
+}
+document.querySelectorAll("#segPeriodo button").forEach(b=> b.addEventListener("click", ()=>{
+  filters.periodo = b.dataset.p;
+  document.querySelectorAll("#segPeriodo button").forEach(x=> x.setAttribute("aria-pressed", x===b));
+  document.getElementById("titulo").textContent = filters.periodo==="mes" ? "¿Dónde atacar las quejas este mes?" : filters.periodo==="semana_anterior" ? "¿Dónde atacar? Cierre de la semana anterior" : "¿Dónde atacar las quejas esta semana?";
+  render();
+}));
+document.querySelectorAll("#segMarca button").forEach(b=> b.addEventListener("click", ()=>{
+  filters.marca = b.dataset.m;
+  document.querySelectorAll("#segMarca button").forEach(x=> x.setAttribute("aria-pressed", x===b));
+  render();
+}));
+
+function render(){
+  const c = calcular();
+  const r = rangoPeriodo();
+  document.getElementById("subtitulo").textContent =
+    `${textoPeriodo()} · ${fechaCorta(r[0])} – ${fechaCorta(r[1])} · ${c.actual.length} quejas en Trámites`;
+  const src = document.getElementById("fuente");
+  src.textContent = {nube:"Datos en vivo · " + TICKETS.length + " tickets", cache:"Última importación guardada", demo:"Datos de ejemplo"}[fuenteDatos];
+  src.className = "badge-src" + (fuenteDatos==="demo" ? " demo" : "");
+  dibujarFranja(c); dibujarFocos(c); dibujarLaterales(c); dibujarHeat(c);
+  document.getElementById("nota").innerHTML =
+    `Boceto de la pantalla principal (rama <b>rediseno</b>). Cifras del periodo calculadas con la misma lógica de filtros, periodos y metas que <a href="./index.html">el tablero actual</a>. ` +
+    `Metas: ${metasDeSheet ? "pestaña Metas del Sheet" : "valores de respaldo escritos en el código (la pestaña Metas no respondió)"}.`;
+}
+function renderAll(){ render(); } // cargarMetasDeNube() la llama al terminar
+
+// ------------------------------- arranque (mismo orden que index.html) -------------------------------
+let metasDeSheet = false;
+if(usandoDatosGuardados) fuenteDatos = "cache";
+render();
+(async ()=>{
+  try{
+    const d = await cargarDiccionarioDeNube();
+    if(d && typeof d === "object" && Object.keys(d).length > 0){ COLAB_ALIASES = d; }
+  }catch(err){ console.warn("Diccionario:", err); }
+  const antes = JSON.stringify(METAS_SEMANALES);
+  await cargarMetasDeNube();
+  metasDeSheet = JSON.stringify(METAS_SEMANALES) !== antes;
+  try{
+    const cn = await cargarCorreccionesDeNube();
+    if(cn && typeof cn === "object" && Object.keys(cn).length > 0){ CORRECCIONES = cn; aplicarCorrecciones(); }
+  }catch(err){ console.warn("Correcciones:", err); }
+  try{
+    const compartidos = await cargarTicketsDeNube();
+    if(Array.isArray(compartidos) && compartidos.length > 0){
+      const esCrudo = compartidos[0] && typeof compartidos[0].colaborador === "undefined";
+      TICKETS = esCrudo ? compartidos.map((o,i)=> rawObjToTicket(o,i)) : compartidos;
+      TICKETS.forEach(t=>{ t.colaborador = resolveColabAlias(t.colaborador); });
+      aplicarCorrecciones();
+      fuenteDatos = "nube";
+    }
+  }catch(err){ console.warn("Tickets:", err); }
+  render();
+})();
+</script>
+</body>
+</html>
