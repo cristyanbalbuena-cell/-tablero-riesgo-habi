@@ -249,8 +249,9 @@
   :root{
     --ink-2:#4A4560; --ink-3:#8A8699; --line:#E8E5F0; --violet-50:#F4EEFF; --violet-100:#E6D9FE;
     --ok:#0E9F7E;   --ok-bg:#E3F6F0;
-    --warn:#C77700; --warn-bg:#FFF3DC;
-    --alert:#D93A40;--alert-bg:#FDE9EA;
+    --warn:#C2410C; --warn-bg:#FFF1EC;   /* fuera de meta: coral claro */
+    --alert:#E0583A;--alert-bg:#FFE1D6;   /* prioridad: coral fuerte */
+    --heat-0:#FFF1EC; --heat-1:#FFD9CC; --heat-2:#FFB39C; --heat-3:#F27A5E;
     --none:#8A8699; --none-bg:#F0EFF4;
     --da-shadow:0 1px 2px rgba(26,16,51,.04), 0 2px 8px rgba(26,16,51,.04);
   }
@@ -328,9 +329,12 @@
   table.da-heat th.row small{display:block;color:var(--ink-3);font-weight:600;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;}
   table.da-heat td{height:38px;border-radius:8px;text-align:center;font-size:13px;font-weight:700;min-width:46px;padding:0;border:0;}
   table.da-heat tr:hover{background:none;}
-  td.h-ok{background:var(--ok-bg);color:var(--ok);}
-  td.h-warn{background:var(--warn-bg);color:var(--warn);}
-  td.h-alert{background:var(--alert);color:#fff;}
+  /* Opción B: en meta en blanco; fuera de meta en coral que se oscurece según qué tan arriba está */
+  td.h-ok{background:#fff;color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line);}
+  td.h-0{background:var(--heat-0);color:#C2410C;}
+  td.h-1{background:var(--heat-1);color:#B23A12;}
+  td.h-2{background:var(--heat-2);color:#8F2A0A;}
+  td.h-3{background:var(--heat-3);color:#fff;}
   td.h-none{background:var(--none-bg);color:var(--none);}
   td.h-cur{outline:2px dashed var(--line);outline-offset:-2px;opacity:.75;}
   .da-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--ink-3);margin-top:10px;}
@@ -474,7 +478,7 @@
 <section id="dondeAtacar">
   <div class="da-sub" id="daSubtitulo"></div>
   <div class="da-title">
-    <h2>Estado de las áreas <span class="da-info" title="Quejas del periodo contra la meta del área. Flecha: cambio contra el mismo tramo del periodo anterior. Línea: últimas 8 semanas; la punteada es la meta semanal. Rojo solo para las 2 áreas fuera de meta con más prioridad; ámbar = fuera de meta. Clic en un área para ver sus colaboradores en el ranking.">i</span></h2>
+    <h2>Estado de las áreas <span class="da-info" title="Quejas del periodo contra la meta del área. Flecha: cambio contra el mismo tramo del periodo anterior. Línea: últimas 8 semanas; la punteada es la meta semanal. Coral fuerte solo para las 2 áreas fuera de meta con más prioridad; coral claro = fuera de meta. Clic en un área para ver sus colaboradores en el ranking.">i</span></h2>
     <span class="da-hint" id="daHintEstado"></span>
   </div>
   <div class="da-strip" id="daStrip"></div>
@@ -543,15 +547,17 @@
 
 <section id="daHeatSection">
   <div class="da-title">
-    <h2>Cumplimiento semanal del trimestre <span class="da-info" title="Quejas por semana contra la meta semanal del área (la misma que usa el tablero con 'Semana anterior'). Verde: en meta. Ámbar: hasta 25% arriba. Rojo: más de 25% arriba. Gris: sin meta. La última columna es la semana en curso.">i</span></h2>
+    <h2>Cumplimiento semanal del trimestre <span class="da-info" title="Quejas por semana contra la meta semanal del área (la misma que usa el tablero con 'Semana anterior'). Blanco: en meta. Coral: fuera de meta; entre más oscuro, más arriba de la meta. Gris: sin meta. La última columna es la semana en curso.">i</span></h2>
     <span class="da-hint" id="daHintHeat"></span>
   </div>
   <div class="da-card da-heat-card">
     <table class="da-heat" id="daHeat"></table>
     <div class="da-legend">
-      <span><i style="background:var(--ok-bg);border:1px solid var(--ok)"></i>En meta</span>
-      <span><i style="background:var(--warn-bg);border:1px solid var(--warn)"></i>Hasta 25% arriba</span>
-      <span><i style="background:var(--alert)"></i>Más de 25% arriba</span>
+      <span><i style="background:#fff;border:1px solid var(--line)"></i>En meta</span>
+      <span><i style="background:var(--heat-0)"></i>Hasta 25% arriba</span>
+      <span><i style="background:var(--heat-1)"></i>25–50%</span>
+      <span><i style="background:var(--heat-2)"></i>50–100%</span>
+      <span><i style="background:var(--heat-3)"></i>Más del doble</span>
       <span><i style="background:var(--none-bg)"></i>Sin meta</span>
       <span><i style="outline:2px dashed var(--line);background:#fff"></i>Semana en curso</span>
     </div>
@@ -2193,7 +2199,10 @@ function daUmbralSemanal(marca, area){
   const m = metaSemanalDe(marca, area);
   return m === null ? null : Math.max(1, Math.round(m));
 }
-function daZona(n, u){ if(u === null) return "none"; if(n <= u) return "ok"; return n/u <= 1.25 ? "warn" : "alert"; }
+function daZona(n, u){
+  if(u === null) return "none"; if(n <= u) return "ok";
+  const x = n/u - 1; return x <= .25 ? "0" : x <= .5 ? "1" : x <= 1 ? "2" : "3";
+}
 
 function daCalcular(){
   const actual = applyFilters(TICKETS);
