@@ -115,6 +115,25 @@
   .list-row .muted{color:var(--ink-3);font-size:11.5px;}
   .list-row b{font-weight:700;}
 
+
+  /* ---------- 2b. Ranking de colaboradores ---------- */
+  .rank-card{padding:6px 0;margin-bottom:28px;}
+  .rk{display:grid;grid-template-columns:34px minmax(0,1.4fr) minmax(0,1fr) 150px 70px 120px;gap:14px;align-items:center;padding:11px 20px;border-bottom:1px solid var(--line);cursor:pointer;}
+  .rk:last-child{border-bottom:0;} .rk:hover{background:var(--bg);}
+  .rk.head{cursor:default;font-size:11px;font-weight:700;color:var(--ink-3);text-transform:uppercase;letter-spacing:.06em;padding:8px 20px;} .rk.head:hover{background:none;}
+  .rk .pos{font-weight:700;color:var(--ink-3);font-size:12.5px;}
+  .rk .who b{font-size:13.5px;display:block;} .rk .who small{color:var(--ink-3);font-size:11.5px;}
+  .rk .cat{font-size:12px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .rail{position:relative;height:8px;background:var(--bg);border-radius:6px;}
+  .rail i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--violet);}
+  .rail i.red{background:var(--alert);}
+  .rail b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink-3);border-radius:2px;}
+  .rk .n{font-size:20px;font-weight:800;text-align:right;letter-spacing:-.02em;}
+  .rk.risk{background:var(--alert-bg);} .rk.risk:hover{background:#fbdfe1;}
+  .toggle{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:600;color:var(--ink-2);}
+  .toggle[aria-pressed="true"]{background:var(--alert-bg);border-color:transparent;color:var(--alert);}
+  .apoyo{padding:10px 20px;font-size:12px;color:var(--ink-3);border-top:1px solid var(--line);}
+
   /* ---------- 3. Mapa de calor ---------- */
   .heat-card{padding:16px 18px;margin-bottom:28px;overflow-x:auto;}
   table.heat{border-collapse:separate;border-spacing:4px;min-width:720px;width:100%;}
@@ -160,6 +179,7 @@
     .main-grid{grid-template-columns:1fr;}
     .side{display:grid;grid-template-columns:1fr 1fr;}
     .ops{grid-template-columns:repeat(2,minmax(0,1fr));}
+    .rk{grid-template-columns:30px minmax(0,1.4fr) minmax(0,1fr) 110px 50px 110px;}
   }
   @media (max-width:640px){
     .wrap{padding:16px 14px 48px;}
@@ -180,6 +200,9 @@
     .ops{grid-template-columns:1fr;}
     table.heat th.row{width:150px;}
     .sec-title .hint{display:none;}
+    .rk{grid-template-columns:24px minmax(0,1fr) 44px;gap:8px 10px;padding:11px 14px;}
+    .rk .cat{grid-column:2/4;grid-row:2;} .rk .rail{grid-column:2/3;grid-row:3;} .rk .st{grid-column:3;grid-row:3;justify-self:end;}
+    .rk .n{grid-column:3;grid-row:1;} .rk.head{display:none;}
   }
 </style>
 </head>
@@ -234,6 +257,13 @@
       </div>
     </aside>
   </div>
+
+  <!-- 2b. Colaboradores con más quejas (mismo cálculo que el ranking de index.html) -->
+  <div class="sec-title">
+    <h2><span id="rkTitulo">Colaboradores con más quejas</span> <span class="info" id="rkInfo" title="">i</span></h2>
+    <span style="display:flex;gap:10px;align-items:center;"><span class="hint" id="hintRk"></span><button class="toggle" id="btnSoloRiesgo" aria-pressed="false">Solo en riesgo</button></span>
+  </div>
+  <div class="card rank-card" id="ranking"></div>
 
   <!-- 3. Mapa de calor -->
   <div class="sec-title">
@@ -1000,6 +1030,64 @@ function dibujarHeat(c){
   document.getElementById("hintHeat").textContent = rachas.length ? rachas.join(" · ") : "Ningún área lleva 3+ semanas seguidas fuera de meta";
 }
 
+
+// ------------------------------- ranking de colaboradores -------------------------------
+// Mismo cálculo que renderAnalysts() de index.html: applyFilters + esAnalistaDeRanking,
+// agrupado por colaborador|marca|area, ordenado por volumen; rojo = más de umbralAnalista().
+let soloRiesgo = false;
+function dibujarRanking(c){
+  const umbral = umbralAnalista(), escala = umbral*2;
+  const base = c.actual.filter(esAnalistaDeRanking).filter(t=> !areaSel || k(t.marca,t.area)===areaSel);
+  const grupos = {};
+  base.forEach(t=>{ (grupos[t.colaborador+"|"+t.marca+"|"+t.area] ||= []).push(t); });
+  const prev = enRango(c.rPrev).filter(esAnalistaDeRanking);
+  let filas = Object.entries(grupos).sort((a,b)=> b[1].length - a[1].length);
+  const enRiesgo = filas.filter(([,tk])=> analystZone(tk.length)==="red").length;
+  if(soloRiesgo) filas = filas.filter(([,tk])=> analystZone(tk.length)==="red");
+  else if(!areaSel) filas = filas.slice(0,10);
+  const el = document.getElementById("ranking");
+  const cab = `<div class="rk head"><span>#</span><span>Colaborador</span><span>Categoría principal</span><span>Contra umbral (${umbral})</span><span style="text-align:right">Quejas</span><span>Estado</span></div>`;
+  el.innerHTML = filas.length ? cab + filas.map(([key, tk], i)=>{
+    const [colab, marca, area] = key.split("|");
+    const n = tk.length, zona = analystZone(n);
+    const p = prev.filter(t=> t.colaborador===colab && t.marca===marca && t.area===area).length;
+    const cats = {}; tk.forEach(t=> cats[t.categoria]=(cats[t.categoria]||0)+1);
+    const top = Object.entries(cats).sort((a,b)=> b[1]-a[1])[0];
+    return `<div class="rk ${zona==="red"?"risk":""}" data-key="${esc(key)}" tabindex="0" role="button">
+      <span class="pos">${i+1}</span>
+      <span class="who"><b>${esc(colab)}</b><small>${esc(etiqueta(marca,area))}</small></span>
+      <span class="cat">${esc(top[0])} · ${top[1]} de ${n}</span>
+      <span class="rail"><i class="${zona==="red"?"red":""}" style="width:${Math.min(n/escala,1)*100}%"></i><b style="left:${umbral/escala*100}%" title="Umbral: ${umbral}"></b></span>
+      <span class="n num">${n}</span>
+      <span class="st">${zona==="red" ? `<span class="pill alert">En riesgo</span>` : deltaHTML(n,p,true)}</span>
+    </div>`;
+  }).join("") : `<div class="empty">${soloRiesgo ? "Ningún colaborador en riesgo con estos filtros." : "Sin colaboradores asignados para estos filtros."}</div>`;
+  // Apoyo de otras áreas: cuentan en el área, no en el ranking (igual que index.html)
+  const apoyo = c.actual.filter(t=> t.colaborador && areaDeApoyo(t.colaborador)).filter(t=> !areaSel || k(t.marca,t.area)===areaSel);
+  if(apoyo.length){
+    const g = {}; apoyo.forEach(t=> g[t.colaborador]=(g[t.colaborador]||0)+1);
+    el.insertAdjacentHTML("beforeend", `<div class="apoyo">Apoyo de otras áreas (cuentan en el área, no en el ranking): ${Object.entries(g).map(([n,v])=> `<b>${esc(n)}</b> ${v}`).join(" · ")}</div>`);
+  }
+  el.querySelectorAll(".rk[data-key]").forEach(r=>{
+    const abrir = ()=>{
+      const [colab, marca, area] = r.dataset.key.split("|");
+      const tk = c.actual.filter(t=> t.colaborador===colab && t.marca===marca && t.area===area);
+      abrirDrawer(etiqueta(marca,area) + " · Gerente: " + getGerente(marca,area), colab,
+        `<h3>Categorías</h3>${barras(tk,"categoria")}<h3>Subcategorías</h3>${barras(tk,"subcategoria")}<h3>Tickets (${tk.length})</h3>${ticketsHTML(tk)}
+         <p style="margin-top:16px;font-size:12px;color:var(--ink-3)">Notificar al gerente, corregir el área y la plantilla de correo siguen en <a href="./index.html">el tablero actual</a>.</p>`);
+    };
+    r.addEventListener("click", abrir);
+    r.addEventListener("keydown", e=>{ if(e.key==="Enter") abrir(); });
+  });
+  const [mS, aS] = areaSel ? areaSel.split("|") : [];
+  document.getElementById("rkTitulo").textContent = areaSel ? `Colaboradores de ${etiqueta(mS,aS)}` : "Colaboradores con más quejas";
+  document.getElementById("rkInfo").title = `Ordenado por quejas del periodo. En riesgo = más de ${umbral} quejas en el periodo (${UMBRAL_ANALISTA_SEMANAL} por semana), igual que el tablero actual. Al elegir un área se muestran todos sus colaboradores; si no, el top 10.`;
+  document.getElementById("hintRk").textContent = `${enRiesgo} en riesgo`;
+}
+document.getElementById("btnSoloRiesgo").addEventListener("click", e=>{
+  soloRiesgo = !soloRiesgo; e.currentTarget.setAttribute("aria-pressed", soloRiesgo); render();
+});
+
 // ------------------------------- detalle -------------------------------
 function abrirDrawer(crumbs, title, html){
   document.getElementById("dCrumbs").textContent = crumbs;
@@ -1066,7 +1154,7 @@ function render(){
   const src = document.getElementById("fuente");
   src.textContent = {nube:"Datos en vivo · " + TICKETS.length + " tickets", cache:"Última importación guardada", demo:"Datos de ejemplo"}[fuenteDatos];
   src.className = "badge-src" + (fuenteDatos==="demo" ? " demo" : "");
-  dibujarFranja(c); dibujarFocos(c); dibujarLaterales(c); dibujarHeat(c);
+  dibujarFranja(c); dibujarFocos(c); dibujarLaterales(c); dibujarRanking(c); dibujarHeat(c);
   document.getElementById("nota").innerHTML =
     `Boceto de la pantalla principal (rama <b>rediseno</b>). Cifras del periodo calculadas con la misma lógica de filtros, periodos y metas que <a href="./index.html">el tablero actual</a>. ` +
     `Metas: ${metasDeSheet ? "pestaña Metas del Sheet" : "valores de respaldo escritos en el código (la pestaña Metas no respondió)"}.`;
