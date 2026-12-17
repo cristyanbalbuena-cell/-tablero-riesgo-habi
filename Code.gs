@@ -175,9 +175,9 @@ WITH interacciones_unicas AS (
   FROM
     \`papyrus-master.sac_gold.mart_informacion_detallada_interacciones_global\`
   WHERE
-    estado IN ('open', 'hold','closed', 'pending', 'resolved')
+    estado IN ('open', 'hold','closed', 'pending', 'resolved', 'solved')
     AND motivo = 'Problema (queja / reclamo)'
-    AND EXTRACT(YEAR FROM fecha_creacion) = 2026
+    AND EXTRACT(YEAR FROM fecha_creacion) >= 2026  -- de 2026 en adelante (2027 entra solo)
     AND empresa IN ('Habi Colombia', 'Tuhabi México')
 )
 SELECT
