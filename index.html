@@ -684,7 +684,7 @@
   <div class="modal">
     <h3>Diccionario de homologación de colaboradores</h3>
     <p style="font-size:12px;color:var(--text-dim);line-height:1.5;margin-bottom:14px;">
-      Cada vez que importes un CSV, si el nombre del colaborador coincide (sin importar mayúsculas) con la columna "Como viene en Zendesk", se reemplaza automáticamente por el "Nombre real". Se guarda en este navegador, no se borra al cerrar la página.
+      Si el nombre del colaborador que llega de Zendesk coincide con la columna izquierda, el tablero muestra el "Nombre real". La columna izquierda se guarda en minúsculas, sin espacios ni acentos (así se compara), por eso "JUAN PÉREZ" aparece como "juanperez". El diccionario es compartido: al guardar solo se suman tus cambios, sin borrar los que hicieron otras personas.
     </p>
     <div id="dictRows" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;max-height:280px;overflow-y:auto;"></div>
     <div class="modal-actions" style="justify-content:space-between;">
@@ -1978,7 +1978,11 @@ document.addEventListener("click", (e)=>{
   }
 });
 
+// Copia del diccionario tal como estaba al abrir la ventana: al guardar solo se mandan
+// las filas que esta persona agregó, cambió o borró, sobre la versión más reciente de la nube.
+let DICT_AL_ABRIR = {};
 document.getElementById("btnDiccionario").addEventListener("click", ()=>{
+  DICT_AL_ABRIR = {...COLAB_ALIASES};
   renderDictRows();
   document.getElementById("dictBackdrop").classList.add("show");
 });
@@ -2007,7 +2011,26 @@ document.getElementById("btnSaveDict").addEventListener("click", async ()=>{
     const real = row.querySelector(".dict-real")?.value.trim();
     if(alias && real && alias.length <= 60 && real.length <= 60) newMap[normalizeKey(alias)] = real;
   });
-  COLAB_ALIASES = newMap;
+  // Antes se guardaba la ventana completa y eso borraba lo que otra persona hubiera
+  // guardado mientras esta página estaba abierta. Ahora se trae la versión de la nube
+  // y se le aplican solo los cambios de esta ventana.
+  const cambios = {}, borrados = [];
+  for(const k in newMap) if(DICT_AL_ABRIR[k] !== newMap[k]) cambios[k] = newMap[k];
+  for(const k in DICT_AL_ABRIR) if(!(k in newMap)) borrados.push(k);
+  let base = COLAB_ALIASES;
+  try{
+    const nube = await cargarDiccionarioDeNube();
+    if(nube && typeof nube === "object") base = nube;
+  }catch(err){ console.warn("No se pudo leer el diccionario de la nube antes de guardar:", err); }
+  const combinado = {...base, ...cambios};
+  borrados.forEach(k=> delete combinado[k]);
+  // Si se corrigió un "Nombre real" que ya estaba aplicado, los tickets en pantalla ya
+  // traen el nombre viejo: se cambia también, sin esperar a recargar la página.
+  const renombres = {};
+  for(const k in cambios) if(DICT_AL_ABRIR[k] && DICT_AL_ABRIR[k] !== cambios[k]) renombres[DICT_AL_ABRIR[k]] = cambios[k];
+  TICKETS.forEach(t=>{ if(renombres[t.colaborador]) t.colaborador = renombres[t.colaborador]; });
+  COLAB_ALIASES = combinado;
+  DICT_AL_ABRIR = {...combinado};
   saveColabAliases();
   // Aplica el diccionario de inmediato a los tickets ya cargados, sin esperar a un nuevo import
   let cambiados = 0;
