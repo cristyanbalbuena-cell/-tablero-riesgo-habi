@@ -17,11 +17,12 @@ function obtenerDatos() {
 }
 
 // No se traen asunto ni resúmenes de IA: pueden tener datos personales y no se usan.
+// Quejas de todas las empresas y, solo de Brokers, también «Pregunta (dudas / solicitudes)».
 // Las fechas van como texto para conservar la hora solo cuando la columna la tiene.
 var CONSULTA = `
 WITH interacciones_unicas AS (
   SELECT
-    interaccion_id, nid, empresa, categoria, subcategoria, estado,
+    interaccion_id, nid, empresa, categoria, subcategoria, estado, motivo,
     asignado_a,
     CAST(fecha_creacion AS STRING) AS creado,
     CAST(primera_fecha_asignacion AS STRING) AS asignado,
@@ -29,7 +30,10 @@ WITH interacciones_unicas AS (
     ROW_NUMBER() OVER (PARTITION BY interaccion_id ORDER BY fecha_creacion DESC) AS fila
   FROM \`papyrus-master.sac_gold.mart_informacion_detallada_interacciones_global\`
   WHERE estado IN ('open', 'hold', 'closed', 'pending', 'resolved', 'solved')
-    AND motivo = 'Problema (queja / reclamo)'
+    AND (
+      motivo = 'Problema (queja / reclamo)'
+      OR (STARTS_WITH(motivo, 'Pregunta') AND empresa IN ('Brokers Habi', 'Brokers Tuhabi'))
+    )
     AND EXTRACT(YEAR FROM fecha_creacion) >= 2026
     AND empresa IN ('Brokers Habi', 'Brokers Tuhabi', 'Habi Colombia', 'Tuhabi México')
 )
