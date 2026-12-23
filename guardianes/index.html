@@ -40,14 +40,14 @@ summary{cursor:pointer;font-size:12px;color:var(--dim);margin-top:10px}
     <label>Empresa<select id="empresa"><option value="Brokers">Brokers (ambos países)</option><option value="Brokers Habi">Brokers Colombia</option><option value="Brokers Tuhabi">Brokers México</option><option value="Habi Colombia">Habi Colombia</option><option value="Tuhabi México">Tuhabi México</option></select></label>
     <label>Resueltos en<select id="periodo"><option value="28">Últimos 28 días</option><option value="90" selected>Últimos 90 días</option><option value="0">Desde enero de 2026</option></select></label>
     <label>Contar en<select id="modo"><option value="hab">Horas hábiles</option><option value="cal">Horas calendario</option></select></label>
-    <label>Agrupar por<select id="grupo"><option value="asignado_a">Asignado a</option><option value="responsable">Responsable</option><option value="equipo_solucion">Equipo de solución</option></select></label>
+    <label>Asignadas a<select id="quien"><option value="guardianes">Guardianes</option><option value="todos">Todas las personas</option></select></label>
     <label>Categoría<select id="categoria"></select></label>
   </div>
   <section class="panel kpis" id="kpis"></section>
   <section class="panel"><h2>Cumplimiento de metas</h2><p class="nota">Quejas resueltas dentro de cada plazo. La meta oficial es en horas hábiles; las horas calendario son solo referencia.</p><div class="tabla" id="tMetas"></div></section>
   <section class="panel"><h2>Tiempo de resolución por semana</h2><p class="nota">Mediana en horas <span id="uSem"></span> de las quejas resueltas cada semana, últimas 12 semanas. No depende del filtro «Resueltos en». La última semana está en curso.</p>
     <div id="grafica"></div><details><summary>Ver como tabla</summary><div class="tabla" id="tSemanas"></div></details></section>
-  <section class="panel"><h2>Por guardián</h2><p class="nota">Ordenado del tiempo mediano más alto al más bajo. Con pocas quejas, el dato es poco representativo.</p><div class="tabla" id="tGuardianes"></div></section>
+  <section class="panel"><h2 id="hQuien">Por guardián</h2><p class="nota">Ordenado del tiempo mediano más alto al más bajo. Con pocas quejas, el dato es poco representativo.</p><div class="tabla" id="tGuardianes"></div></section>
   <section class="panel"><h2>Quejas abiertas con más tiempo</h2><p class="nota">Las 20 más antiguas a hoy. No dependen del filtro «Resueltos en».</p><div class="tabla" id="tAbiertas"></div></section>
   <p class="nota" id="calidad"></p>
 </main>
@@ -66,8 +66,10 @@ const EMPRESAS={
 // Metas en horas hábiles (documento «Métricas equipo guardianes»). Iguales en ambos países.
 const TRAMOS=[{h:24,meta:75},{h:48,meta:90},{h:72,meta:100}];
 const METAS={'Brokers Habi':TRAMOS,'Brokers Tuhabi':TRAMOS};
-// Horas que cuentan en un día hábil (lunes a viernes, sin festivos). 0 a 24 = día completo.
-const HORARIO={de:0,a:24};
+// Guardián de cada país, según asignado_a. Sin importar acentos, mayúsculas ni segundos nombres.
+const GUARDIANES={MX:'Jesús Hernández',CO:'Diana Pinilla'};
+// Horario de atención, en hora local de cada país. dias: 0 = domingo … 6 = sábado.
+const HORARIO={de:9,a:18,dias:[1,2,3,4,5,6]};
 const FESTIVOS={
   MX:new Set('2026-01-01 2026-02-02 2026-03-16 2026-05-01 2026-09-16 2026-11-16 2026-12-25 2027-01-01 2027-02-01 2027-03-15 2027-05-01 2027-09-16 2027-11-15 2027-12-25'.split(' ')),
   CO:new Set('2026-01-01 2026-01-12 2026-03-23 2026-04-02 2026-04-03 2026-05-01 2026-05-18 2026-06-08 2026-06-15 2026-06-29 2026-07-20 2026-08-07 2026-08-17 2026-10-12 2026-11-02 2026-11-16 2026-12-08 2026-12-25 2027-01-01 2027-01-11 2027-03-22 2027-03-25 2027-03-26 2027-05-01 2027-05-10 2027-05-31 2027-06-07 2027-07-05 2027-07-20 2027-08-07 2027-08-16 2027-10-18 2027-11-01 2027-11-15 2027-12-08 2027-12-25'.split(' ')),
@@ -87,14 +89,20 @@ function habiles(a,b,pais){
   let t=0;
   for(let d=dia0(a);d<b;d+=DIA){
     const f=new Date(d),w=f.getUTCDay();
-    if(w===0||w===6||FESTIVOS[pais].has(f.toISOString().slice(0,10)))continue;
+    if(!HORARIO.dias.includes(w)||FESTIVOS[pais].has(f.toISOString().slice(0,10)))continue;
     t+=Math.max(0,Math.min(b,d+HORARIO.a*HORA)-Math.max(a,d+HORARIO.de*HORA));
   }
   return t/HORA;
 }
+const palabras=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/[^a-z0-9ñ]+/).filter(Boolean);
+function esGuardian(t){
+  const p=palabras(t.asignado_a);
+  return palabras(GUARDIANES[EMPRESAS[t.empresa].pais]).every(x=>p.includes(x));
+}
 // Calcula una sola vez los tiempos de cada queja, en horas hábiles y calendario.
 function preparar(t){
   const e=EMPRESAS[t.empresa];
+  t.guardian=esGuardian(t);
   t.cerrada=CERRADO.includes(t.estado);
   let a=ms(t[e.inicio],e.utc), b=t.cerrada?ms(t.resuelto,e.utc):Date.now()+e.utc*HORA;
   t.fin=dia0(b);
@@ -119,9 +127,10 @@ const fecha=m=>new Date(m).toLocaleDateString('es-MX',{day:'numeric',month:'shor
 
 const NOMBRE={'Brokers Habi':'Brokers Colombia','Brokers Tuhabi':'Brokers México'};
 function pintar(){
-  const f=id=>$(id).value,k=f('modo'),g=f('grupo'),emp=f('empresa'),h=new Date(),hoy=Date.UTC(h.getFullYear(),h.getMonth(),h.getDate());
+  const f=id=>$(id).value,k=f('modo'),solo=f('quien')==='guardianes',emp=f('empresa'),h=new Date(),hoy=Date.UTC(h.getFullYear(),h.getMonth(),h.getDate());
   const u=k==='hab'?'hábiles':'calendario';
-  const base=T.filter(t=>(emp==='Brokers'?METAS[t.empresa]:t.empresa===emp)&&(!f('categoria')||t.categoria===f('categoria')));
+  const todas=T.filter(t=>(emp==='Brokers'?METAS[t.empresa]:t.empresa===emp)&&(!f('categoria')||t.categoria===f('categoria')));
+  const base=solo?todas.filter(t=>t.guardian):todas,fuera=todas.filter(t=>!t.guardian).length;
   const cerradas=base.filter(t=>t.cerrada),validas=cerradas.filter(t=>t.cal>=0),abiertas=base.filter(t=>!t.cerrada);
   const per=+f('periodo'),res=per?validas.filter(t=>t.fin>hoy-per*DIA):validas,v=res.map(t=>t[k]);
   $('kpis').innerHTML=[[num(res.length),'Quejas resueltas'],[dur(cuantil(v,.5)),`Tiempo mediano, en horas ${u}`],[dur(cuantil(v,.9)),`9 de cada 10 se resuelven en estas horas ${u} o menos`],[num(abiertas.length),'Abiertas hoy'],[num(abiertas.filter(t=>t[k]>72).length),`Abiertas con más de 72 h ${u}`]].map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
@@ -136,17 +145,18 @@ function pintar(){
   $('uSem').textContent=u;
   $('tSemanas').innerHTML=tabla([['Semana del'],['Resueltas',1],['Mediana',1]],sem.map(s=>[fecha(s.a),num(s.n),dur(s.m)]));
 
-  const quien=g==='equipo_solucion'?'Equipo':'Guardián';
-  const grupos=new Map(),toma=t=>{const n=t[g]||'Sin asignar';if(!grupos.has(n))grupos.set(n,{n,r:[],ab:0});return grupos.get(n)};
+  const quien=solo?'Guardián':'Asignada a';
+  $('hQuien').textContent=solo?'Por guardián':'Por persona asignada';
+  const grupos=new Map(),toma=t=>{const n=t.asignado_a||'Sin asignar';if(!grupos.has(n))grupos.set(n,{n,r:[],ab:0});return grupos.get(n)};
   res.forEach(t=>toma(t).r.push(t));abiertas.forEach(t=>toma(t).ab++);
   const filas=[...grupos.values()].map(x=>({...x,m:cuantil(x.r.map(t=>t[k]),.5)})).sort((a,b)=>(isNaN(b.m)?-1:b.m)-(isNaN(a.m)?-1:a.m));
   $('tGuardianes').innerHTML=tabla([[quien],['Resueltas',1],['Mediana',1],['En 24 h',1],['En 48 h',1],['En 72 h',1],['Abiertas',1]],filas.map(x=>[x.n,num(x.r.length),dur(x.m),...[24,48,72].map(p=>pctTxt(pct(x.r,k,p))),num(x.ab)]));
 
   const viejas=abiertas.filter(t=>t[k]>=0).sort((a,b)=>b[k]-a[k]).slice(0,20);
-  $('tAbiertas').innerHTML=tabla([['Ticket'],['NID'],['Empresa'],['Categoría'],['Estado'],[quien],[`Horas ${u}`,1]],viejas.map(t=>[t.interaccion_id,t.nid,NOMBRE[t.empresa]||t.empresa,t.categoria,({open:'Abierta',hold:'En espera',pending:'Pendiente'})[t.estado]||t.estado,t[g]||'Sin asignar',num(t[k])]));
+  $('tAbiertas').innerHTML=tabla([['Ticket'],['NID'],['Empresa'],['Categoría'],['Estado'],[quien],[`Horas ${u}`,1]],viejas.map(t=>[t.interaccion_id,t.nid,NOMBRE[t.empresa]||t.empresa,t.categoria,({open:'Abierta',hold:'En espera',pending:'Pendiente'})[t.estado]||t.estado,t.asignado_a||'Sin asignar',num(t[k])]));
 
   const sin=cerradas.filter(t=>isNaN(t.cal)).length,neg=cerradas.filter(t=>t.cal<0).length,sinA=abiertas.filter(t=>isNaN(t.cal)).length;
-  $('calidad').textContent=`El tiempo corre desde la ${METAS[emp]||emp==='Brokers'?'creación':'primera asignación'} hasta la solución. Hábiles: lunes a viernes sin festivos de cada país, ${HORARIO.de===0&&HORARIO.a===24?'24 horas por día':`de ${HORARIO.de}:00 a ${HORARIO.a}:00`}. ${HORAS?'':'Alguna fecha llega sin hora: esos tiempos se cuentan en días completos y el corte de 24 h es aproximado. '}Fuera del cálculo: ${num(sin)} cerradas sin alguna fecha, ${num(neg)} con solución anterior al inicio y ${num(sinA)} abiertas sin fecha de inicio.`;
+  $('calidad').textContent=`El tiempo corre desde la ${METAS[emp]||emp==='Brokers'?'creación':'primera asignación'} hasta la solución. Horas hábiles: lunes a sábado de ${HORARIO.de}:00 a ${HORARIO.a}:00, hora de cada país, sin festivos. ${fuera?`${num(fuera)} quejas de esta selección no están asignadas al guardián de su país${solo?' y no se cuentan':''}. `:''} ${HORAS?'':'Alguna fecha llega sin hora: esos tiempos se cuentan en días completos y el cumplimiento es aproximado. '}Fuera del cálculo: ${num(sin)} cerradas sin alguna fecha, ${num(neg)} con solución anterior al inicio y ${num(sinA)} abiertas sin fecha de inicio.`;
 }
 function grafica(s){
   const caja=$('grafica'),W=Math.max(280,caja.clientWidth),H=220,L=36,R=14,A=14,B=28;
@@ -180,10 +190,11 @@ else if(new URLSearchParams(location.search).has('demo'))recibir(JSON.stringify(
 else $('aviso').textContent='Este tablero se abre desde su enlace de Apps Script, con tu cuenta de Habi.';
 
 function datosDemo(){
+  GUARDIANES.MX='Guardián México';GUARDIANES.CO='Guardián Colombia';
   let s=7;const az=()=>(s=s*16807%2147483647)/2147483647,h=Date.now(),txt=m=>new Date(m).toISOString().slice(0,19).replace('T',' ');
   return{actualizado:new Date().toISOString(),tickets:Array.from({length:420},(_,i)=>{
-    const c=h-az()*200*DIA,a=c+az()*DIA,g=1+Math.floor(az()*6),fin=a+(0.1+az()**3*5*(0.6+g/6))*DIA,ok=fin<h&&az()>.06;
-    return{interaccion_id:'DEMO-'+(1000+i),nid:'—',empresa:Object.keys(EMPRESAS)[Math.floor(az()*2.6)],categoria:['Pagos','Documentación','Comunicación'][Math.floor(az()*3)],estado:ok?'closed':['open','pending','hold'][Math.floor(az()*3)],asignado_a:'Guardián '+g,responsable:'Guardián '+g,equipo_solucion:'Equipo '+(1+g%2),creado:txt(c),asignado:txt(a),resuelto:ok?txt(fin):null}})};
+    const c=h-az()*200*DIA,a=c+az()*DIA,g=1+Math.floor(az()*6),fin=a+(0.1+az()**3*14)*DIA,ok=fin<h&&az()>.06;
+    return{interaccion_id:'DEMO-'+(1000+i),nid:'—',empresa:Object.keys(EMPRESAS)[Math.floor(az()*2.6)],categoria:['Pagos','Documentación','Comunicación'][Math.floor(az()*3)],estado:ok?'closed':['open','pending','hold'][Math.floor(az()*3)],asignado_a:g>5?'Otra persona':'',creado:txt(c),asignado:txt(a),resuelto:ok?txt(fin):null}}).map(t=>({...t,asignado_a:t.asignado_a||GUARDIANES[EMPRESAS[t.empresa].pais]}))};
 }
 </script>
 </body>

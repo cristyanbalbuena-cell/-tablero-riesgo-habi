@@ -22,7 +22,7 @@ var CONSULTA = `
 WITH interacciones_unicas AS (
   SELECT
     interaccion_id, nid, empresa, categoria, subcategoria, estado,
-    asignado_a, responsable, equipo_solucion,
+    asignado_a,
     CAST(fecha_creacion AS STRING) AS creado,
     CAST(primera_fecha_asignacion AS STRING) AS asignado,
     CAST(fecha_solucion AS STRING) AS resuelto,
