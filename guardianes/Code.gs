@@ -2,10 +2,6 @@
 // Va en un proyecto de Apps Script PROPIO, separado del tablero de riesgo.
 var BIGQUERY_PROJECT_ID = 'papyrus-master';
 
-// Meta de resolución en días corridos. null = sin meta (no se muestra cumplimiento).
-// Ejemplo: {'Brokers Habi': 2, 'Brokers Tuhabi': 3}
-var META_DIAS = null;
-
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('index')
     .setTitle('Guardianes de Brokers — Tiempos de resolución')
@@ -15,7 +11,6 @@ function doGet() {
 // La llama la página. Si los datos no cambiaron, BigQuery responde desde su caché.
 function obtenerDatos() {
   return JSON.stringify({
-    meta: META_DIAS,
     actualizado: new Date().toISOString(),
     tickets: consultar_(CONSULTA)
   });
@@ -36,7 +31,7 @@ WITH interacciones_unicas AS (
   WHERE estado IN ('open', 'hold', 'closed', 'pending', 'resolved', 'solved')
     AND motivo = 'Problema (queja / reclamo)'
     AND EXTRACT(YEAR FROM fecha_creacion) >= 2026
-    AND empresa IN ('Brokers Habi', 'Brokers Tuhabi')
+    AND empresa IN ('Brokers Habi', 'Brokers Tuhabi', 'Habi Colombia', 'Tuhabi México')
 )
 SELECT * EXCEPT(fila) FROM interacciones_unicas WHERE fila = 1`;
 
