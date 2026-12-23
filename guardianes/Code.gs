@@ -1,0 +1,63 @@
+// Tablero de tiempos de resolución — Guardianes de Brokers.
+// Va en un proyecto de Apps Script PROPIO, separado del tablero de riesgo.
+var BIGQUERY_PROJECT_ID = 'papyrus-master';
+
+// Meta de resolución en días corridos. null = sin meta (no se muestra cumplimiento).
+// Ejemplo: {'Brokers Habi': 2, 'Brokers Tuhabi': 3}
+var META_DIAS = null;
+
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('index')
+    .setTitle('Guardianes de Brokers — Tiempos de resolución')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+// La llama la página. Si los datos no cambiaron, BigQuery responde desde su caché.
+function obtenerDatos() {
+  return JSON.stringify({
+    meta: META_DIAS,
+    actualizado: new Date().toISOString(),
+    tickets: consultar_(CONSULTA)
+  });
+}
+
+// No se traen asunto ni resúmenes de IA: pueden tener datos personales y no se usan.
+// Las fechas van como texto para conservar la hora solo cuando la columna la tiene.
+var CONSULTA = `
+WITH interacciones_unicas AS (
+  SELECT
+    interaccion_id, nid, empresa, categoria, subcategoria, estado,
+    asignado_a, responsable, equipo_solucion,
+    CAST(fecha_creacion AS STRING) AS creado,
+    CAST(primera_fecha_asignacion AS STRING) AS asignado,
+    CAST(fecha_solucion AS STRING) AS resuelto,
+    ROW_NUMBER() OVER (PARTITION BY interaccion_id ORDER BY fecha_creacion DESC) AS fila
+  FROM \`papyrus-master.sac_gold.mart_informacion_detallada_interacciones_global\`
+  WHERE estado IN ('open', 'hold', 'closed', 'pending', 'resolved', 'solved')
+    AND motivo = 'Problema (queja / reclamo)'
+    AND EXTRACT(YEAR FROM fecha_creacion) >= 2026
+    AND empresa IN ('Brokers Habi', 'Brokers Tuhabi')
+)
+SELECT * EXCEPT(fila) FROM interacciones_unicas WHERE fila = 1`;
+
+function consultar_(sql) {
+  var r = BigQuery.Jobs.query({ query: sql, useLegacySql: false }, BIGQUERY_PROJECT_ID);
+  var id = r.jobReference.jobId;
+  var opciones = { location: r.jobReference.location };
+  while (!r.jobComplete) {
+    Utilities.sleep(500);
+    r = BigQuery.Jobs.getQueryResults(BIGQUERY_PROJECT_ID, id, opciones);
+  }
+  var campos = r.schema.fields.map(function (f) { return f.name; });
+  var salida = [];
+  while (true) {
+    (r.rows || []).forEach(function (fila) {
+      var o = {};
+      campos.forEach(function (c, i) { o[c] = fila.f[i].v; });
+      salida.push(o);
+    });
+    if (!r.pageToken) return salida;
+    r = BigQuery.Jobs.getQueryResults(BIGQUERY_PROJECT_ID, id,
+      { location: opciones.location, pageToken: r.pageToken });
+  }
+}

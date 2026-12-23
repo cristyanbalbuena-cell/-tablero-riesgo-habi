@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guardianes de Brokers — Tiempos de resolución</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#F6F8FE;--surface:#fff;--soft:#F1ECFE;--border:#E2DAFB;--text:#1A1033;--dim:#5F5F6E;--violet:#6A06FA}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:14px/1.45 'Montserrat',sans-serif;padding:28px;max-width:1280px;margin:auto}
+h1{font-size:25px;line-height:1.2}h2{font-size:16px}
+.sub,.nota{color:var(--dim);font-size:12px;margin-top:4px}
+.filtros{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0}
+.filtros label{font-size:12px;font-weight:600;color:var(--dim);display:grid;gap:4px;min-width:0}
+select{font:500 13px 'Montserrat',sans-serif;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:9px 10px;max-width:100%}
+:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:18px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:20px}
+.kpis b{display:block;font-size:28px;line-height:1.2}.kpis span{font-size:12px;color:var(--dim)}
+.tabla{overflow-x:auto;margin-top:12px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--border)}
+th{font-size:12px;color:var(--dim)}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#aviso{background:var(--soft);border-radius:8px;padding:12px;margin:16px 0}
+#grafica{position:relative;margin-top:12px}svg{display:block;width:100%}
+svg text{font:11px 'Montserrat',sans-serif;fill:var(--dim)}
+#tip{position:absolute;top:0;background:var(--text);color:#fff;padding:7px 10px;border-radius:6px;font-size:12px;pointer-events:none;white-space:nowrap}
+[hidden]{display:none!important}
+summary{cursor:pointer;font-size:12px;color:var(--dim);margin-top:10px}
+@media(max-width:600px){body{padding:16px}.filtros{display:grid;grid-template-columns:1fr 1fr}select{width:100%}.panel{padding:16px}.kpis{grid-template-columns:1fr 1fr}.kpis b{font-size:22px}}
+</style>
+</head>
+<body>
+<header><h1>Guardianes de Brokers</h1><p class="sub">Tiempos de resolución de quejas en Zendesk <span id="act"></span></p></header>
+<div id="aviso" role="status">Cargando datos…</div>
+<main id="app" hidden>
+  <div class="filtros">
+    <label>Empresa<select id="empresa"><option value="">Todas</option><option>Brokers Habi</option><option>Brokers Tuhabi</option></select></label>
+    <label>Resueltos en<select id="periodo"><option value="28">Últimos 28 días</option><option value="90" selected>Últimos 90 días</option><option value="0">Desde enero de 2026</option></select></label>
+    <label>Contar desde<select id="inicio"><option value="creado">Creación</option><option value="asignado">Primera asignación</option></select></label>
+    <label>Agrupar por<select id="grupo"><option value="asignado_a">Asignado a</option><option value="responsable">Responsable</option><option value="equipo_solucion">Equipo de solución</option></select></label>
+    <label>Categoría<select id="categoria"></select></label>
+  </div>
+  <section class="panel kpis" id="kpis"></section>
+  <section class="panel"><h2>Tiempo de resolución por semana</h2><p class="nota">Mediana de las quejas resueltas cada semana, últimas 12 semanas. No depende del filtro «Resueltos en». La última semana está en curso.</p>
+    <div id="grafica"></div><details><summary>Ver como tabla</summary><div class="tabla" id="tSemanas"></div></details></section>
+  <section class="panel"><h2>Por guardián</h2><p class="nota">Ordenado del tiempo mediano más alto al más bajo. Con pocas quejas, el dato es poco representativo.</p><div class="tabla" id="tGuardianes"></div></section>
+  <section class="panel"><h2>Quejas abiertas con más tiempo</h2><p class="nota">Las 20 más antiguas a hoy. No dependen del filtro «Resueltos en».</p><div class="tabla" id="tAbiertas"></div></section>
+  <p class="nota" id="calidad"></p>
+</main>
+<script>
+const $=id=>document.getElementById(id), DIA=864e5;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let T=[],META=null;
+const CERRADO=['closed','resolved','solved'];
+const tieneHora=s=>/\d{2}:\d{2}/.test(s||'');
+// Las fechas sin zona se leen como UTC: ambos extremos usan la misma regla.
+function ms(s){
+  if(!s)return NaN;
+  const m=/^(\d{4}-\d\d-\d\d)(?:[ T](\d\d:\d\d(?::\d\d)?))?/.exec(s);
+  return m?Date.parse(m[1]+'T'+(m[2]||'00:00')+'Z'):NaN;
+}
+// Si algún extremo no trae hora, solo se pueden contar días completos.
+function dias(a,b){
+  if(!a||!b)return NaN;
+  return tieneHora(a)&&tieneHora(b)?(ms(b)-ms(a))/DIA:Math.round((ms(b.slice(0,10))-ms(a.slice(0,10)))/DIA);
+}
+function cuantil(v,q){
+  if(!v.length)return NaN;
+  const s=[...v].sort((a,b)=>a-b),p=(s.length-1)*q,i=Math.floor(p);
+  return s[i]+((s[i+1]??s[i])-s[i])*(p-i);
+}
+const num=(n,d=0)=>n.toLocaleString('es-MX',{maximumFractionDigits:d});
+let HORAS=false;
+const dur=d=>isNaN(d)?'—':HORAS&&d<1?num(d*24,1)+' h':num(d,1)+(d===1?' día':' días');
+const metaDe=t=>META?META[t.empresa]:undefined;
+function cumplimiento(l){
+  const c=l.filter(x=>metaDe(x.t)!=null);
+  return c.length?num(100*c.filter(x=>x.d<=metaDe(x.t)).length/c.length)+'%':'—';
+}
+const tabla=(cab,filas)=>filas.length?`<table><thead><tr>${cab.map(c=>`<th scope="col"${c[1]?' class="n"':''}>${c[0]}</th>`).join('')}</tr></thead><tbody>${filas.map(f=>`<tr>${f.map((v,i)=>`<td${cab[i][1]?' class="n"':''}>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'<p class="nota">No hay quejas con estos filtros.</p>';
+const hoyTxt=()=>{const h=new Date();return [h.getFullYear(),String(h.getMonth()+1).padStart(2,'0'),String(h.getDate()).padStart(2,'0')].join('-')};
+const fecha=m=>new Date(m).toLocaleDateString('es-MX',{day:'numeric',month:'short',timeZone:'UTC'});
+
+function pintar(){
+  const f=id=>$(id).value, ini=f('inicio'), g=f('grupo'), hoy=ms(hoyTxt());
+  const base=T.filter(t=>(!f('empresa')||t.empresa===f('empresa'))&&(!f('categoria')||t.categoria===f('categoria')));
+  const cerradas=base.filter(t=>CERRADO.includes(t.estado));
+  const conDato=cerradas.map(t=>({t,d:dias(t[ini],t.resuelto),fin:ms((t.resuelto||'').slice(0,10))}));
+  const validas=conDato.filter(x=>x.d>=0);
+  const per=+f('periodo'), res=per?validas.filter(x=>x.fin>hoy-per*DIA):validas;
+  const abiertas=base.filter(t=>!CERRADO.includes(t.estado));
+  const ds=res.map(x=>x.d);
+  const k=[[num(res.length),'Quejas resueltas'],[dur(cuantil(ds,.5)),'Tiempo mediano: la mitad se resuelve en esto o menos'],[dur(cuantil(ds,.9)),'9 de cada 10 se resuelven en esto o menos']];
+  if(META)k.push([cumplimiento(res),'Dentro de la meta']);
+  k.push([num(abiertas.length),'Abiertas hoy']);
+  $('kpis').innerHTML=k.map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
+
+  const lunes=hoy-((new Date(hoy).getUTCDay()+6)%7)*DIA;
+  const sem=Array.from({length:12},(_,i)=>{const a=lunes-(11-i)*7*DIA,v=validas.filter(x=>x.fin>=a&&x.fin<a+7*DIA).map(x=>x.d);return{a,n:v.length,m:cuantil(v,.5)}});
+  grafica(sem);
+  $('tSemanas').innerHTML=tabla([['Semana del'],['Resueltas',1],['Mediana',1]],sem.map(s=>[fecha(s.a),num(s.n),dur(s.m)]));
+
+  const grupos=new Map(), toma=t=>{const n=t[g]||'Sin asignar';if(!grupos.has(n))grupos.set(n,{n,r:[],ab:0});return grupos.get(n)};
+  res.forEach(x=>toma(x.t).r.push(x)); abiertas.forEach(t=>toma(t).ab++);
+  const filas=[...grupos.values()].map(x=>({...x,m:cuantil(x.r.map(y=>y.d),.5)})).sort((a,b)=>(isNaN(a.m)?-1:a.m)<(isNaN(b.m)?-1:b.m)?1:-1);
+  const cab=[[g==='equipo_solucion'?'Equipo':'Guardián'],['Resueltas',1],['Mediana',1],['9 de cada 10',1]];
+  if(META)cab.push(['Dentro de la meta',1]); cab.push(['Abiertas',1]);
+  $('tGuardianes').innerHTML=tabla(cab,filas.map(x=>{const r=[x.n,num(x.r.length),dur(x.m),dur(cuantil(x.r.map(y=>y.d),.9))];if(META)r.push(cumplimiento(x.r));r.push(num(x.ab));return r}));
+
+  const viejas=abiertas.map(t=>({t,e:Math.max(0,dias((t[ini]||t.creado||'').slice(0,10),hoyTxt()))})).sort((a,b)=>b.e-a.e).slice(0,20);
+  $('tAbiertas').innerHTML=tabla([['Ticket'],['NID'],['Empresa'],['Categoría'],['Estado'],[g==='equipo_solucion'?'Equipo':'Guardián'],['Días abierta',1]],viejas.map(({t,e})=>[t.interaccion_id,t.nid,t.empresa,t.categoria,({open:'Abierta',hold:'En espera',pending:'Pendiente'})[t.estado]||t.estado,t[g]||'Sin asignar',num(e)]));
+
+  const sin=conDato.filter(x=>isNaN(x.d)).length,neg=conDato.filter(x=>x.d<0).length;
+  $('calidad').textContent=`Días corridos, incluidos fines de semana. ${HORAS?'':'Alguna fecha llega sin hora, así que parte de los tiempos se cuenta en días completos. '}De ${num(cerradas.length)} quejas cerradas, no entran en los tiempos ${num(sin)} a las que les falta una fecha y ${num(neg)} con solución anterior al inicio.`;
+}
+function grafica(s){
+  const caja=$('grafica'),W=Math.max(280,caja.clientWidth),H=220,L=36,R=14,A=14,B=28;
+  const tope=Math.max(1,...s.map(x=>x.m||0)),pot=10**Math.floor(Math.log10(tope/2)),paso=[1,2,5,10].map(x=>x*pot).find(p=>tope/p<=4),max=Math.ceil(tope/paso)*paso;
+  const X=i=>L+i*(W-L-R)/11,Y=v=>H-B-v/max*(H-A-B);
+  let o=`<svg height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Mediana de días de resolución por semana; los valores están en la tabla de abajo">`;
+  for(let i=0;i<=Math.round(max/paso);i++){const v=i*paso;o+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#E9E6F2"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end">${num(v,2)}</text>`}
+  const salto=W<600?3:1;
+  s.forEach((x,i)=>{if((11-i)%salto===0)o+=`<text x="${X(i)}" y="${H-6}" text-anchor="${i===11?'end':'middle'}">${fecha(x.a)}</text>`});
+  let d='',pl=false;s.forEach((x,i)=>{if(isNaN(x.m))pl=false;else{d+=(pl?'L':'M')+X(i)+' '+Y(x.m);pl=true}});
+  o+=`<path d="${d}" fill="none" stroke="#6A06FA" stroke-width="2" stroke-linejoin="round"/>`;
+  s.forEach((x,i)=>{if(!isNaN(x.m))o+=`<circle cx="${X(i)}" cy="${Y(x.m)}" r="4" fill="#6A06FA" stroke="#fff" stroke-width="2"/>`});
+  caja.innerHTML=o+`<line id="guia" y1="${A}" y2="${H-B}" stroke="#5F5F6E" visibility="hidden"/></svg><div id="tip" hidden></div>`;
+  caja.onpointermove=e=>{const px=e.clientX-caja.getBoundingClientRect().left,i=Math.max(0,Math.min(11,Math.round((px-L)/((W-L-R)/11)))),x=s[i],t=$('tip'),l=$('guia');
+    l.setAttribute('x1',X(i));l.setAttribute('x2',X(i));l.setAttribute('visibility','visible');
+    t.hidden=false;t.textContent=`Semana del ${fecha(x.a)}: ${dur(x.m)} · ${num(x.n)} resueltas`;t.style.left=Math.max(0,Math.min(W-t.offsetWidth,X(i)-t.offsetWidth/2))+'px'};
+  caja.onpointerleave=()=>{$('tip').hidden=true;$('guia').setAttribute('visibility','hidden')};
+}
+function recibir(txt,demo){
+  const r=JSON.parse(txt);T=r.tickets;META=r.meta;
+  HORAS=T.every(t=>['creado','asignado','resuelto'].every(c=>!t[c]||tieneHora(t[c])));
+  $('categoria').innerHTML='<option value="">Todas</option>'+[...new Set(T.map(t=>t.categoria).filter(Boolean))].sort().map(c=>`<option>${esc(c)}</option>`).join('');
+  $('act').textContent=demo?'':'· consultado '+new Date(r.actualizado).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'});
+  $('aviso').hidden=!demo;if(demo)$('aviso').textContent='Datos inventados, solo para revisar el diseño. No son tiempos reales.';
+  $('app').hidden=false;pintar();
+}
+document.querySelectorAll('select').forEach(s=>s.addEventListener('change',pintar));
+let ancho=innerWidth;addEventListener('resize',()=>{if(innerWidth!==ancho&&T.length){ancho=innerWidth;pintar()}});
+if(window.google&&google.script)google.script.run.withSuccessHandler(t=>recibir(t)).withFailureHandler(e=>{$('aviso').textContent='No se pudieron cargar los datos: '+e.message}).obtenerDatos();
+else if(new URLSearchParams(location.search).has('demo'))recibir(JSON.stringify(datosDemo()),true);
+else $('aviso').textContent='Este tablero se abre desde su enlace de Apps Script, con tu cuenta de Habi.';
+
+function datosDemo(){
+  let s=7;const az=()=>(s=s*16807%2147483647)/2147483647,h=Date.now(),txt=m=>new Date(m).toISOString().slice(0,19).replace('T',' ');
+  return{meta:null,actualizado:new Date().toISOString(),tickets:Array.from({length:420},(_,i)=>{
+    const c=h-az()*200*DIA,a=c+az()*DIA,g=1+Math.floor(az()*6),fin=a+(0.3+az()*az()*14*(0.6+g/6))*DIA,ok=fin<h&&az()>.06;
+    return{interaccion_id:'DEMO-'+(1000+i),nid:'—',empresa:az()>.45?'Brokers Habi':'Brokers Tuhabi',categoria:['Pagos','Documentación','Comunicación'][Math.floor(az()*3)],estado:ok?'closed':['open','pending','hold'][Math.floor(az()*3)],asignado_a:'Guardián '+g,responsable:'Guardián '+g,equipo_solucion:'Equipo '+(1+g%2),creado:txt(c),asignado:txt(a),resuelto:ok?txt(fin):null}})};
+}
+</script>
+</body>
+</html>
