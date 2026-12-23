@@ -23,7 +23,10 @@ var CONSULTA = `
 WITH interacciones_unicas AS (
   SELECT
     interaccion_id, nid, empresa, categoria, subcategoria, estado, motivo,
-    asignado_a,
+    asignado_a, infra, area_responsable, equipo_solucion,
+    -- El asunto solo se usa aquí para detectar el caso; no se envía a la página.
+    REGEXP_CONTAINS(LOWER(CONCAT(IFNULL(categoria, ''), ' ', IFNULL(subcategoria, ''), ' ', IFNULL(asunto, ''))),
+      r'derechos? de petici[oó]n') AS es_peticion,
     CAST(fecha_creacion AS STRING) AS creado,
     CAST(primera_fecha_asignacion AS STRING) AS asignado,
     CAST(fecha_solucion AS STRING) AS resuelto,

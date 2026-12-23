@@ -16,6 +16,9 @@ header{margin-bottom:14px}
 .logos{display:flex;align-items:center;gap:10px;height:48px;padding:0 12px;border-radius:12px;background:linear-gradient(180deg,#A45BFB,#6A06FA)}
 .logos img{height:30px;display:block}.logos i{width:1px;height:22px;background:rgba(255,255,255,.45)}
 .ceja{color:var(--violet);font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+.tabs{display:flex;gap:24px;margin-bottom:16px}
+.tabs button{font:600 14px 'Montserrat',sans-serif;color:var(--dim);background:none;border:0;border-bottom:3px solid transparent;padding:6px 0;cursor:pointer}
+.tabs button[aria-pressed=true]{color:var(--violet);border-color:var(--violet)}
 .filtros{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-bottom:16px;margin-bottom:22px;border-bottom:1px solid var(--border)}
 select#mes.activo{background:var(--violet);color:#fff}#mes option{background:#fff;color:var(--text)}
 select,.seg{background:var(--surface);border:1px solid var(--border);border-radius:999px}
@@ -43,21 +46,25 @@ summary{cursor:pointer;font-size:12px;color:var(--dim);margin-top:10px}
 </head>
 <body>
 <header><div class="marca"><div class="logos"><img src="data:image/png;base64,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" alt="Habi"><i></i><img src="data:image/png;base64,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" alt="Tuhabi"></div>
-<div><p class="ceja">Tuhabi México &amp; Habi Colombia</p><h1>Guardianes de Brokers</h1></div></div>
+<div><p class="ceja">Tuhabi México &amp; Habi Colombia</p><h1>Guardianes</h1></div></div>
 <p class="sub">Tiempos de resolución de tickets en Zendesk <span id="act"></span></p></header>
 <div id="aviso" role="status">Cargando datos…</div>
 <main id="app" hidden>
+  <div class="tabs" role="group" aria-label="Tablero"><button type="button" data-v="brokers" aria-pressed="true">Brokers</button><button type="button" data-v="habi" aria-pressed="false">Habi y Tuhabi</button></div>
   <div class="filtros">
     <div class="seg" role="group" aria-label="Periodo de solución"><button type="button" data-p="28" aria-pressed="false">Últimos 28 días</button><button type="button" data-p="90" aria-pressed="true">Últimos 90 días</button><button type="button" data-p="0" aria-pressed="false">Desde enero 2026</button></div>
     <select id="mes" aria-label="Mes de solución"></select>
-    <select id="empresa" aria-label="Empresa"><option value="Brokers">Brokers (ambos países)</option><option value="Brokers Habi">Brokers Colombia</option><option value="Brokers Tuhabi">Brokers México</option><option value="Habi Colombia">Habi Colombia</option><option value="Tuhabi México">Tuhabi México</option></select>
+    <select id="empresa" aria-label="Empresa"></select>
+    <select id="infra" aria-label="Infra"><option value="">Sellers y Buyers</option><option value="sellers">Sellers</option><option value="buyers">Buyers</option></select>
+    <select id="nivel" aria-label="Nivel"><option value="">Todos los niveles</option><option value="1">Nivel 1</option><option value="2">Nivel 2</option><option value="3">Nivel 3: derechos de petición</option><option value="0">Sin nivel</option></select>
+    <select id="reloj" aria-label="Inicio del tiempo"><option value="asignado">Desde la asignación</option><option value="creado">Desde la creación</option></select>
     <select id="motivo" aria-label="Motivo"><option value="">Dudas y quejas</option><option value="duda">Solo dudas</option><option value="queja">Solo quejas</option></select>
     <select id="modo" aria-label="Forma de contar el tiempo"><option value="hab">Horas hábiles</option><option value="cal">Horas calendario</option></select>
-    <select id="quien" aria-label="Personas asignadas"><option value="guardianes">Solo guardianes</option><option value="todos">Todas las personas</option></select>
+    <select id="quien" aria-label="Personas asignadas"></select>
     <select id="categoria" aria-label="Categoría"></select>
   </div>
   <section class="panel kpis" id="kpis"></section>
-  <section class="panel"><h2>Cumplimiento de metas</h2><p class="nota">Tickets resueltos dentro de cada plazo. La meta oficial es en horas hábiles; las horas calendario son solo referencia.</p><div class="tabla" id="tMetas"></div></section>
+  <section class="panel"><h2>Cumplimiento de metas</h2><p class="nota" id="nMetas"></p><div class="tabla" id="tMetas"></div></section>
   <section class="panel"><h2>Tiempo de resolución por semana</h2><p class="nota">Mediana en horas <span id="uSem"></span> de los tickets resueltos cada semana, últimas 12 semanas. No depende del filtro de periodo. La última semana está en curso.</p>
     <div id="grafica"></div><details><summary>Ver como tabla</summary><div class="tabla" id="tSemanas"></div></details></section>
   <section class="panel"><h2 id="hQuien">Por guardián</h2><p class="nota">Ordenado del tiempo mediano más alto al más bajo. Con pocos tickets, el dato es poco representativo.</p><div class="tabla" id="tGuardianes"></div></section>
@@ -69,18 +76,46 @@ const $=id=>document.getElementById(id), DIA=864e5;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let T=[];
 // ===== REGLAS DEL TABLERO =====
-// inicio: desde cuándo corre el tiempo. utc: diferencia horaria del país.
+// utc: diferencia horaria del país.
 const EMPRESAS={
-  'Brokers Habi':  {inicio:'creado',  pais:'CO',utc:-5},
-  'Brokers Tuhabi':{inicio:'creado',  pais:'MX',utc:-6},
-  'Habi Colombia': {inicio:'asignado',pais:'CO',utc:-5},
-  'Tuhabi México': {inicio:'asignado',pais:'MX',utc:-6},
+  'Brokers Habi':  {vista:'brokers',pais:'CO',utc:-5,nombre:'Brokers Colombia'},
+  'Brokers Tuhabi':{vista:'brokers',pais:'MX',utc:-6,nombre:'Brokers México'},
+  'Habi Colombia': {vista:'habi',pais:'CO',utc:-5,nombre:'Habi Colombia'},
+  'Tuhabi México': {vista:'habi',pais:'MX',utc:-6,nombre:'Tuhabi México'},
 };
-// Metas en horas hábiles (documento «Métricas equipo guardianes»). Iguales en ambos países.
+// reloj null = lo elige el usuario; modo = unidad con la que abre; tramos = columnas por guardián.
+const VISTAS={
+  brokers:{todas:'Brokers (ambos países)',reloj:'creado',modo:'hab',tramos:[24,48,72],limite:72},
+  habi:{todas:'Habi y Tuhabi',reloj:null,modo:'cal',tramos:[24,72,168],limite:168},
+};
+// Brokers: metas en horas hábiles, iguales en ambos países.
 const TRAMOS=[{h:24,meta:75},{h:48,meta:90},{h:72,meta:100}];
-const METAS={'Brokers Habi':TRAMOS,'Brokers Tuhabi':TRAMOS};
-// Guardián de cada país, según asignado_a. Sin importar acentos, mayúsculas ni segundos nombres.
-const GUARDIANES={MX:'Jesús Hernández',CO:'Diana Pinilla'};
+// Habi y Tuhabi: metas en horas calendario, desde la asignación. meta null = falta definirla.
+const N2=[{h:168,meta:80}];
+const METAS_HABI={
+  'Habi Colombia':{sellers:{1:[{h:24,meta:60},{h:72,meta:80},{h:168,meta:90}],2:N2},buyers:{1:[{h:24,meta:null}],2:N2}},
+  'Tuhabi México':{sellers:{1:[{h:24,meta:65},{h:72,meta:80},{h:168,meta:90}],2:N2},buyers:{1:[{h:24,meta:60}],2:N2}},
+};
+// Nivel 3, derechos de petición (solo Colombia): días hábiles de lunes a viernes, sin festivos.
+const DIAS_PETICION=8;
+// Inicio del nombre de cada categoría, sin acentos ni mayúsculas.
+const NIVELES={
+  sellers:{1:['falta de respuesta','cancelacion de servicio','cambio de titular','mal trato','no funciona portal'],
+           2:['pendiente pago','pendiente de pago','entrega de documentos','incumplimiento visita','otros']},
+  buyers: {1:['falta de respuesta','incumplimiento fecha','entrega de documentos','incumplimiento visita','cancelacion de servicio','mal trato'],
+           2:['arreglos de calidad','adeudos de pago','solicitud de devolucion','otros']},
+};
+// Se comparan con asignado_a sin importar acentos, mayúsculas ni segundos nombres.
+const GUARDIANES={brokersMX:'Jesús Hernández',brokersCO:'Diana Pinilla',sellers:'Cristyan Rivera',buyersMX:'Jesús Hernández',buyersCO:'Cristyan Rivera',buyersCOentregas:'Elbis Quinto'};
+// A quién le toca el ticket. Inmobiliaria México no pasa por aquí: va en otro tablero.
+function leToca(t){
+  const e=EMPRESAS[t.empresa];
+  if(e.vista==='brokers')return GUARDIANES['brokers'+e.pais];
+  if(t.inf==='sellers')return GUARDIANES.sellers;
+  if(t.inf!=='buyers')return null;
+  if(e.pais==='MX')return GUARDIANES.buyersMX;
+  return /property|entrega|post ?venta/.test(plano(t.area_responsable))?GUARDIANES.buyersCOentregas:GUARDIANES.buyersCO;
+}
 // Horario de atención, en hora local de cada país. dias: 0 = domingo … 6 = sábado.
 const HORARIO={de:9,a:18,dias:[1,2,3,4,5,6]};
 const FESTIVOS={
@@ -107,22 +142,45 @@ function habiles(a,b,pais){
   }
   return t/HORA;
 }
-const palabras=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/[^a-z0-9ñ]+/).filter(Boolean);
-function esGuardian(t){
-  const p=palabras(t.asignado_a);
-  return palabras(GUARDIANES[EMPRESAS[t.empresa].pais]).every(x=>p.includes(x));
+// Días hábiles completos: el conteo empieza al día siguiente.
+function diasHabiles(a,b,pais){
+  let n=0;
+  for(let d=dia0(a)+DIA;d<=b;d+=DIA){const f=new Date(d),w=f.getUTCDay();if(w!==0&&w!==6&&!FESTIVOS[pais].has(f.toISOString().slice(0,10)))n++}
+  return n;
 }
-// Calcula una sola vez los tiempos de cada ticket, en horas hábiles y calendario.
+const plano=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const palabras=s=>plano(s).split(/[^a-z0-9]+/).filter(Boolean);
+const esPersona=(asignado,nombre)=>{const p=palabras(asignado);return !!nombre&&palabras(nombre).every(x=>p.includes(x))};
+function clasificar(t){
+  const e=EMPRESAS[t.empresa],i=plano(t.infra),inmo=/inmobiliaria/.test(plano([t.infra,t.area_responsable,t.equipo_solucion].join(' ')));
+  t.vista=e.vista;
+  if(e.vista==='habi'){
+    if(inmo&&e.pais==='MX')t.vista='inmobiliaria';
+    // Inmobiliaria Colombia es infra Sellers.
+    t.inf=/seller/.test(i)?'sellers':/buyer/.test(i)?'buyers':inmo?'sellers':null;
+    const c=plano(t.categoria),n=NIVELES[t.inf];
+    t.nivel=e.pais==='CO'&&String(t.es_peticion)==='true'?3:!n?0:n[1].some(x=>c.startsWith(x))?1:n[2].some(x=>c.startsWith(x))?2:0;
+  }
+  t.toca=leToca(t);
+  t.guardian=esPersona(t.asignado_a,t.toca);
+}
+// Calcula una sola vez los tiempos de cada ticket desde los dos inicios posibles.
 function preparar(t){
   const e=EMPRESAS[t.empresa];
-  t.guardian=esGuardian(t);t.tipo=/^pregunta/i.test(t.motivo||'')?'duda':'queja';
+  clasificar(t);t.tipo=/^pregunta/i.test(t.motivo||'')?'duda':'queja';
   t.cerrada=CERRADO.includes(t.estado);
-  let a=ms(t[e.inicio],e.utc), b=t.cerrada?ms(t.resuelto,e.utc):Date.now()+e.utc*HORA;
-  t.fin=dia0(b);t.ini=a;
-  // Si un extremo no trae hora, se comparan días completos.
-  if(!tieneHora(t[e.inicio])||(t.cerrada&&!tieneHora(t.resuelto))){a=dia0(a);b=dia0(b)}
-  t.cal=(b-a)/HORA;
-  t.hab=isNaN(t.cal)?NaN:t.cal<0?-1:habiles(a,b,e.pais);
+  const fin=t.cerrada?ms(t.resuelto,e.utc):Date.now()+e.utc*HORA;
+  t.fin=dia0(fin);t.r={};
+  for(const c of ['creado','asignado']){
+    const x={ini:ms(t[c],e.utc)};let a=x.ini,b=fin;
+    // Si un extremo no trae hora, se comparan días completos.
+    x.dia=!!t[c]&&(!tieneHora(t[c])||(t.cerrada&&!!t.resuelto&&!tieneHora(t.resuelto)));
+    if(x.dia){a=dia0(a);b=dia0(b)}
+    x.cal=(b-a)/HORA;
+    x.hab=isNaN(x.cal)?NaN:x.cal<0?-1:habiles(a,b,e.pais);
+    x.dh=x.cal>=0?diasHabiles(a,b,e.pais):NaN;
+    t.r[c]=x;
+  }
 }
 function cuantil(v,q){
   if(!v.length)return NaN;
@@ -130,7 +188,6 @@ function cuantil(v,q){
   return s[i]+((s[i+1]??s[i])-s[i])*(p-i);
 }
 const num=(n,d=0)=>n.toLocaleString('es-MX',{maximumFractionDigits:d});
-let HORAS=false;
 const dur=h=>isNaN(h)?'—':num(h,1)+' h';
 const pct=(l,k,h)=>l.length?100*l.filter(t=>t[k]<=h).length/l.length:NaN;
 // Se redondea hacia abajo para no mostrar 100% cuando falta alguna.
@@ -138,23 +195,45 @@ const pctTxt=p=>isNaN(p)?'—':num(Math.floor(p*10+1e-9)/10,1)+'%';
 const tabla=(cab,filas)=>filas.length?`<table><thead><tr>${cab.map(c=>`<th scope="col"${c[1]?' class="n"':''}>${c[0]}</th>`).join('')}</tr></thead><tbody>${filas.map(f=>`<tr>${f.map((v,i)=>`<td${cab[i][1]?' class="n"':''}>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'<p class="nota">No hay tickets con estos filtros.</p>';
 const fecha=m=>new Date(m).toLocaleDateString('es-MX',{day:'numeric',month:'short',timeZone:'UTC'});
 
-const NOMBRE={'Brokers Habi':'Brokers Colombia','Brokers Tuhabi':'Brokers México'};
+let VISTA='brokers';
+const resultado=(p,m)=>isNaN(p)?'Sin tickets resueltos':m==null?'Falta definir la meta':p>=m?'✓ Cumple':'✗ No cumple';
+const plazo=h=>h===168?'1 semana':h+' h';
 const fechaHora=m=>new Date(m).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'UTC'});
 function pintar(){
   const f=id=>$(id).value,k=f('modo'),solo=f('quien')==='guardianes',emp=f('empresa'),h=new Date(),hoy=Date.UTC(h.getFullYear(),h.getMonth(),h.getDate());
   const u=k==='hab'?'hábiles':'calendario';
-  if(emp!=='Brokers'&&!METAS[emp])$('motivo').value='';
-  const todas=T.filter(t=>(emp==='Brokers'?METAS[t.empresa]:t.empresa===emp)&&(!f('motivo')||t.tipo===f('motivo'))&&(!f('categoria')||t.categoria===f('categoria')));
-  const base=solo?todas.filter(t=>t.guardian):todas,fuera=todas.filter(t=>!t.guardian).length;
+  const V=VISTAS[VISTA],habi=VISTA==='habi',reloj=V.reloj||f('reloj'),g=f('quien');
+  const todas=T.filter(t=>t.vista===VISTA&&(!emp||t.empresa===emp)&&(!f('categoria')||t.categoria===f('categoria'))
+    &&(habi?(!f('infra')||t.inf===f('infra'))&&(!f('nivel')||t.nivel===+f('nivel')):!f('motivo')||t.tipo===f('motivo')));
+  todas.forEach(t=>Object.assign(t,t.r[reloj]));
+  const base=solo?todas.filter(t=>t.guardian):g==='todos'?todas:todas.filter(t=>t.guardian&&t.toca===g),fuera=todas.filter(t=>!t.guardian).length;
   const cerradas=base.filter(t=>t.cerrada),validas=cerradas.filter(t=>t.cal>=0),abiertas=base.filter(t=>!t.cerrada);
   const mes=f('mes'),per=mes?0:+document.querySelector('.seg [aria-pressed=true]').dataset.p,res=mes?validas.filter(t=>new Date(t.fin).toISOString().slice(0,7)===mes):per?validas.filter(t=>t.fin>hoy-per*DIA):validas,v=res.map(t=>t[k]);
-  $('kpis').innerHTML=[[num(res.length),'Tickets resueltos'],[dur(cuantil(v,.5)),`Tiempo mediano, en horas ${u}`],[dur(cuantil(v,.9)),`9 de cada 10 se resuelven en estas horas ${u} o menos`],[num(abiertas.length),'Abiertos hoy'],[num(abiertas.filter(t=>t[k]>72).length),`Abiertos con más de 72 h ${u}`]].map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
+  $('kpis').innerHTML=[[num(res.length),'Tickets resueltos'],[dur(cuantil(v,.5)),`Tiempo mediano, en horas ${u}`],[dur(cuantil(v,.9)),`9 de cada 10 se resuelven en estas horas ${u} o menos`],[num(abiertas.length),'Abiertos hoy'],[num(abiertas.filter(t=>t[k]>V.limite).length),`Abiertos con más de ${habi&&k==='cal'?'1 semana':V.limite+' h '+u}`]].map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
 
-  // Las dudas solo se consultan para Brokers.
-  $('motivo').hidden=!(emp==='Brokers'||METAS[emp]);
-  const conMeta=Object.keys(METAS).filter(e=>emp==='Brokers'||e===emp);
-  $('tMetas').innerHTML=conMeta.length?tabla([['Equipo'],['Plazo'],['Meta',1],['En horas hábiles',1],['Resultado'],['En horas calendario',1]],
-    conMeta.flatMap(e=>{const l=res.filter(t=>t.empresa===e);return METAS[e].map(m=>{const p=pct(l,'hab',m.h);return[NOMBRE[e],m.h+' h',m.meta+'%',pctTxt(p),isNaN(p)?'Sin tickets resueltos':p>=m.meta?'✓ Cumple':'✗ No cumple',pctTxt(pct(l,'cal',m.h))]})})):'<p class="nota">Aquí solo están cargadas las metas de Brokers.</p>';
+  const empresas=Object.keys(EMPRESAS).filter(e=>EMPRESAS[e].vista===VISTA&&(!emp||e===emp));
+  if(habi){
+    $('nMetas').textContent='Tickets resueltos dentro de cada plazo, en horas calendario. La meta se mide desde la asignación'+(reloj==='creado'?'; ahora ves el tiempo desde la creación, solo como referencia.':'.');
+    const filas=[];
+    for(const e of empresas){
+      const l=res.filter(t=>t.empresa===e),nom=EMPRESAS[e].nombre;
+      for(const i of ['sellers','buyers'])for(const n of [1,2]){
+        if((f('infra')&&f('infra')!==i)||(f('nivel')&&+f('nivel')!==n))continue;
+        const x=l.filter(t=>t.inf===i&&t.nivel===n);
+        if(!x.length&&g!=='todos'&&!solo)continue;
+        METAS_HABI[e][i][n].forEach(m=>{const p=pct(x,'cal',m.h);filas.push([nom,i==='sellers'?'Sellers':'Buyers','Nivel '+n,num(x.length),plazo(m.h),m.meta==null?'—':m.meta+'%',pctTxt(p),resultado(p,m.meta)])});
+      }
+      if(EMPRESAS[e].pais==='CO'&&(!f('nivel')||f('nivel')==='3')){
+        const x=l.filter(t=>t.nivel===3),p=pct(x,'dh',DIAS_PETICION);
+        filas.push([nom,({sellers:'Sellers',buyers:'Buyers'})[f('infra')]||'Todas','Nivel 3: petición',num(x.length),DIAS_PETICION+' días hábiles','100%',pctTxt(p),resultado(p,100)]);
+      }
+    }
+    $('tMetas').innerHTML=tabla([['Empresa'],['Infra'],['Nivel'],['Resueltos',1],['Plazo'],['Meta',1],['Cumplimiento',1],['Resultado']],filas);
+  }else{
+    $('nMetas').textContent='Tickets resueltos dentro de cada plazo. La meta oficial es en horas hábiles; las horas calendario son solo referencia.';
+    $('tMetas').innerHTML=tabla([['Equipo'],['Plazo'],['Meta',1],['En horas hábiles',1],['Resultado'],['En horas calendario',1]],
+      empresas.flatMap(e=>{const l=res.filter(t=>t.empresa===e);return TRAMOS.map(m=>{const p=pct(l,'hab',m.h);return[EMPRESAS[e].nombre,m.h+' h',m.meta+'%',pctTxt(p),resultado(p,m.meta),pctTxt(pct(l,'cal',m.h))]})}));
+  }
 
   const lunes=hoy-((new Date(hoy).getUTCDay()+6)%7)*DIA;
   const sem=Array.from({length:12},(_,i)=>{const a=lunes-(11-i)*7*DIA,w=validas.filter(t=>t.fin>=a&&t.fin<a+7*DIA).map(t=>t[k]);return{a,n:w.length,m:cuantil(w,.5)}});
@@ -162,18 +241,47 @@ function pintar(){
   $('uSem').textContent=u;
   $('tSemanas').innerHTML=tabla([['Semana del'],['Resueltos',1],['Mediana',1]],sem.map(s=>[fecha(s.a),num(s.n),dur(s.m)]));
 
-  const quien=solo?'Guardián':'Asignado a';
-  $('hQuien').textContent=solo?'Por guardián':'Por persona asignada';
+  const quien=g!=='todos'?'Guardián':'Asignado a';
+  $('hQuien').textContent=g!=='todos'?'Por guardián':'Por persona asignada';
   const grupos=new Map(),toma=t=>{const n=t.asignado_a||'Sin asignar';if(!grupos.has(n))grupos.set(n,{n,r:[],ab:0});return grupos.get(n)};
   res.forEach(t=>toma(t).r.push(t));abiertas.forEach(t=>toma(t).ab++);
   const filas=[...grupos.values()].map(x=>({...x,m:cuantil(x.r.map(t=>t[k]),.5)})).sort((a,b)=>(isNaN(b.m)?-1:b.m)-(isNaN(a.m)?-1:a.m));
-  $('tGuardianes').innerHTML=tabla([[quien],['Resueltos',1],['Mediana',1],['En 24 h',1],['En 48 h',1],['En 72 h',1],['Abiertos',1]],filas.map(x=>[x.n,num(x.r.length),dur(x.m),...[24,48,72].map(p=>pctTxt(pct(x.r,k,p))),num(x.ab)]));
+  $('tGuardianes').innerHTML=tabla([[quien],['Resueltos',1],['Mediana',1],...V.tramos.map(h=>['En '+plazo(h),1]),['Abiertos',1]],filas.map(x=>[x.n,num(x.r.length),dur(x.m),...V.tramos.map(p=>pctTxt(pct(x.r,k,p))),num(x.ab)]));
 
   const viejas=abiertas.filter(t=>t[k]>=0).sort((a,b)=>b[k]-a[k]).slice(0,20);
-  $('tAbiertas').innerHTML=tabla([['Ticket'],['Motivo'],['NID'],['Empresa'],['Categoría'],['Estado'],[quien],['Cuenta desde'],[`Horas ${u}`,1]],viejas.map(t=>[t.interaccion_id,t.tipo==='duda'?'Duda':'Queja',t.nid,NOMBRE[t.empresa]||t.empresa,t.categoria,({open:'Abierto',hold:'En espera',pending:'Pendiente'})[t.estado]||t.estado,t.asignado_a||'Sin asignar',fechaHora(t.ini),num(t[k])]));
+  $('tAbiertas').innerHTML=tabla([['Ticket'],...(habi?[['Infra'],['Nivel']]:[['Motivo']]),['NID'],['Empresa'],['Categoría'],['Estado'],[quien],['Cuenta desde'],[`Horas ${u}`,1]],viejas.map(t=>[t.interaccion_id,...(habi?[({sellers:'Sellers',buyers:'Buyers'})[t.inf]||'—',t.nivel||'—']:[t.tipo==='duda'?'Duda':'Queja']),t.nid,EMPRESAS[t.empresa].nombre,t.categoria,({open:'Abierto',hold:'En espera',pending:'Pendiente'})[t.estado]||t.estado,t.asignado_a||'Sin asignar',fechaHora(t.ini),num(t[k])]));
 
   const sin=cerradas.filter(t=>isNaN(t.cal)).length,neg=cerradas.filter(t=>t.cal<0).length,sinA=abiertas.filter(t=>isNaN(t.cal)).length;
-  $('calidad').textContent=`El tiempo corre desde la ${METAS[emp]||emp==='Brokers'?'creación':'primera asignación'} hasta la solución. Horas hábiles: lunes a sábado de ${HORARIO.de}:00 a ${HORARIO.a}:00, hora de cada país, sin festivos. ${fuera?`${num(fuera)} tickets de esta selección no están asignados al guardián de su país${solo?' y no se cuentan':''}. `:''} ${HORAS?'':'Alguna fecha llega sin hora: esos tiempos se cuentan en días completos y el cumplimiento es aproximado. '}Fuera del cálculo: ${num(sin)} cerrados sin alguna fecha, ${num(neg)} con solución anterior al inicio y ${num(sinA)} abiertos sin fecha de inicio.`;
+  const avisos=[`El tiempo corre desde la ${reloj==='creado'?'creación':'primera asignación'} hasta la solución.`,`Horas hábiles: lunes a sábado de ${HORARIO.de}:00 a ${HORARIO.a}:00, hora de cada país, sin festivos.`];
+  if(habi)avisos.push('Nivel 3 se mide en días hábiles de lunes a viernes, contados desde el día siguiente.');
+  if(fuera)avisos.push(`${num(fuera)} tickets de esta selección no están asignados al guardián que les toca${g==='todos'?'':' y no se cuentan'}.`);
+  if(todas.some(t=>t.dia))avisos.push('Alguna fecha llega sin hora: esos tiempos se cuentan en días completos y el cumplimiento es aproximado.');
+  avisos.push(`Fuera del cálculo: ${num(sin)} cerrados sin alguna fecha, ${num(neg)} con solución anterior al inicio y ${num(sinA)} abiertos sin fecha de inicio.`);
+  if(habi){
+    const inm=T.filter(t=>t.vista==='inmobiliaria').length;
+    if(inm)avisos.push(`${num(inm)} tickets de Inmobiliaria México no se muestran aquí: van en su propio tablero.`);
+    const lista=(l,c)=>{const m=new Map();l.forEach(t=>{const n=t[c]||'(vacío)';m.set(n,(m.get(n)||0)+1)});return[...m].sort((a,b)=>b[1]-a[1]).slice(0,8).map(x=>`${x[0]} (${num(x[1])})`).join(', ')};
+    const sinInfra=todas.filter(t=>!t.inf),sinNivel=todas.filter(t=>t.inf&&!t.nivel);
+    if(sinInfra.length)avisos.push(`Infra sin reconocer: ${lista(sinInfra,'infra')}.`);
+    if(sinNivel.length)avisos.push(`Categorías sin nivel: ${lista(sinNivel,'categoria')}.`);
+  }
+  // Un nombre que no aparece nunca suele ser un nombre escrito distinto en Zendesk.
+  const vis=T.filter(t=>t.vista===VISTA);
+  const ausentes=[...new Set(vis.map(t=>t.toca).filter(Boolean))].filter(n=>!vis.some(t=>t.guardian&&t.toca===n));
+  if(ausentes.length)avisos.push(`No hay tickets asignados a ${ausentes.join(' ni a ')}. Elige «Todas las personas» para ver cómo aparece su nombre.`);
+  $('calidad').textContent=avisos.join(' ');
+}
+// Prepara los filtros de cada pestaña y vuelve a sus valores iniciales.
+function abrirVista(v){
+  VISTA=v;const V=VISTAS[v],habi=v==='habi';
+  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+  $('empresa').innerHTML=`<option value="">${V.todas}</option>`+Object.entries(EMPRESAS).filter(e=>e[1].vista===v).map(([k,e])=>`<option value="${k}">${e.nombre}</option>`).join('');
+  const mios=T.filter(t=>t.vista===v),nombres=habi?[...new Set([GUARDIANES.sellers,GUARDIANES.buyersMX,GUARDIANES.buyersCOentregas])]:[];
+  $('quien').innerHTML='<option value="guardianes">Solo guardianes</option>'+nombres.map(n=>`<option>${esc(n)}</option>`).join('')+'<option value="todos">Todas las personas</option>';
+  $('categoria').innerHTML='<option value="">Todas las categorías</option>'+[...new Set(mios.map(t=>t.categoria).filter(Boolean))].sort().map(c=>`<option>${esc(c)}</option>`).join('');
+  ['infra','nivel','reloj'].forEach(i=>{$(i).hidden=!habi;$(i).selectedIndex=0});
+  $('motivo').hidden=habi;$('motivo').value='';$('modo').value=V.modo;
+  pintar();
 }
 function grafica(s){
   const caja=$('grafica'),W=Math.max(280,caja.clientWidth),H=220,L=36,R=14,A=14,B=28;
@@ -193,12 +301,10 @@ function grafica(s){
   caja.onpointerleave=()=>{$('tip').hidden=true;$('guia').setAttribute('visibility','hidden')};
 }
 function recibir(txt,demo){
-  const r=JSON.parse(txt);T=r.tickets;T.forEach(preparar);
-  HORAS=T.every(t=>[EMPRESAS[t.empresa].inicio,'resuelto'].every(c=>!t[c]||tieneHora(t[c])));
-  $('categoria').innerHTML='<option value="">Todas las categorías</option>'+[...new Set(T.map(t=>t.categoria).filter(Boolean))].sort().map(c=>`<option>${esc(c)}</option>`).join('');
+  const r=JSON.parse(txt);T=r.tickets.filter(t=>EMPRESAS[t.empresa]);T.forEach(preparar);
   $('act').textContent=demo?'':'· consultado '+new Date(r.actualizado).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'});
   $('aviso').hidden=!demo;if(demo)$('aviso').textContent='Datos inventados, solo para revisar el diseño. No son tiempos reales.';
-  $('app').hidden=false;pintar();
+  $('app').hidden=false;abrirVista('brokers');
 }
 // Al elegir un mes se apagan los botones de días; al quitarlo se vuelve a 90 días.
 $('mes').addEventListener('change',()=>{const m=$('mes').value;$('mes').classList.toggle('activo',!!m);document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',!m&&x.dataset.p==='90'))});
@@ -213,17 +319,22 @@ function llenarMeses(){
 llenarMeses();
 document.querySelectorAll('select').forEach(s=>s.addEventListener('change',pintar));
 document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('mes').value='';$('mes').classList.remove('activo');pintar()}));
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>abrirVista(b.dataset.v)));
 let ancho=innerWidth;addEventListener('resize',()=>{if(innerWidth!==ancho&&T.length){ancho=innerWidth;pintar()}});
 if(window.google&&google.script)google.script.run.withSuccessHandler(t=>recibir(t)).withFailureHandler(e=>{$('aviso').textContent='No se pudieron cargar los datos: '+e.message}).obtenerDatos();
 else if(new URLSearchParams(location.search).has('demo'))recibir(JSON.stringify(datosDemo()),true);
 else $('aviso').textContent='Este tablero se abre desde su enlace de Apps Script, con tu cuenta de Habi.';
 
 function datosDemo(){
-  GUARDIANES.MX='Guardián México';GUARDIANES.CO='Guardián Colombia';
-  let s=7;const az=()=>(s=s*16807%2147483647)/2147483647,h=Date.now(),txt=m=>new Date(m).toISOString().slice(0,19).replace('T',' ');
-  return{actualizado:new Date().toISOString(),tickets:Array.from({length:420},(_,i)=>{
-    const c=h-az()*200*DIA,a=c+az()*DIA,g=1+Math.floor(az()*6),fin=a+(0.1+az()**3*14)*DIA,ok=fin<h&&az()>.06;
-    return{interaccion_id:'DEMO-'+(1000+i),motivo:i%3?'Pregunta (dudas / solicitudes)':'Problema (queja / reclamo)',nid:'—',empresa:Object.keys(EMPRESAS)[Math.floor(az()*2.6)],categoria:['Pagos','Documentación','Comunicación'][Math.floor(az()*3)],estado:ok?'closed':['open','pending','hold'][Math.floor(az()*3)],asignado_a:g>5?'Otra persona':'',creado:txt(c),asignado:txt(a),resuelto:ok?txt(fin):null}}).map(t=>({...t,asignado_a:t.asignado_a||GUARDIANES[EMPRESAS[t.empresa].pais]}))};
+  Object.assign(GUARDIANES,{brokersMX:'Guardián A',brokersCO:'Guardián B',sellers:'Guardián C',buyersMX:'Guardián A',buyersCO:'Guardián C',buyersCOentregas:'Guardián D'});
+  let s=7;const az=()=>(s=s*16807%2147483647)/2147483647,de=l=>l[Math.floor(az()*l.length)],h=Date.now(),txt=m=>new Date(m).toISOString().slice(0,19).replace('T',' ');
+  return{actualizado:new Date().toISOString(),tickets:Array.from({length:900},(_,i)=>{
+    const c=h-az()*200*DIA,a=c+az()*DIA,fin=a+(0.1+az()**3*14)*DIA,ok=fin<h&&az()>.06,empresa=de(Object.keys(EMPRESAS)),habi=EMPRESAS[empresa].vista==='habi',infra=de(['Sellers','Buyers']);
+    const t={interaccion_id:'DEMO-'+(1000+i),nid:'—',empresa,infra,motivo:!habi&&i%3?'Pregunta (dudas / solicitudes)':'Problema (queja / reclamo)',
+      area_responsable:infra==='Buyers'?de(['Trámites Buyers','Property','Entregas y Postventa']):de(['Trámites Sellers','Trámites Inmobiliaria']),
+      categoria:habi?de(infra==='Buyers'?['Falta de respuesta','Mal trato al cliente','Arreglos de calidad','Adeudos de pagos']:['Falta de respuesta','Cambio de titular','Pendiente pago','Otros']):de(['Pagos','Documentación','Comunicación']),
+      es_peticion:String(empresa==='Habi Colombia'&&az()>.93),estado:ok?'closed':de(['open','pending','hold']),creado:txt(c),asignado:txt(a),resuelto:ok?txt(fin):null};
+    clasificar(t);t.asignado_a=az()>.15&&t.toca||'Otra persona';return t})};
 }
 </script>
 </body>
