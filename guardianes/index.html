@@ -91,10 +91,10 @@ const VISTAS={
 // Brokers: metas en horas hábiles, iguales en ambos países.
 const TRAMOS=[{h:24,meta:75},{h:48,meta:90},{h:72,meta:100}];
 // Habi y Tuhabi: metas en horas calendario, desde la asignación. meta null = falta definirla.
-const N2=[{h:168,meta:80}];
+const N2=[{h:168,meta:80}],N1_BUYERS=[{h:24,meta:65},{h:72,meta:80},{h:168,meta:90}];
 const METAS_HABI={
-  'Habi Colombia':{sellers:{1:[{h:24,meta:60},{h:72,meta:80},{h:168,meta:90}],2:N2},buyers:{1:[{h:24,meta:null}],2:N2}},
-  'Tuhabi México':{sellers:{1:[{h:24,meta:65},{h:72,meta:80},{h:168,meta:90}],2:N2},buyers:{1:[{h:24,meta:60}],2:N2}},
+  'Habi Colombia':{sellers:{1:[{h:24,meta:60},{h:72,meta:80},{h:168,meta:90}],2:N2},buyers:{1:N1_BUYERS,2:N2}},
+  'Tuhabi México':{sellers:{1:[{h:24,meta:65},{h:72,meta:80},{h:168,meta:90}],2:N2},buyers:{1:N1_BUYERS,2:[{h:168,meta:85}]}},
 };
 // Nivel 3, derechos de petición (solo Colombia): días hábiles de lunes a viernes, sin festivos.
 const DIAS_PETICION=8;
