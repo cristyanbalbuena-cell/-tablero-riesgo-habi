@@ -31,8 +31,11 @@ WITH base AS (
     empresa = 'Tuhabi México' AND REGEXP_CONTAINS(
       LOWER(CONCAT(IFNULL(infra, ''), ' ', IFNULL(area_responsable, ''), ' ', IFNULL(equipo_solucion, ''))),
       r'inmobiliaria') AS es_inmobiliaria,
-    LOWER(TRIM(asignado_a)) = LOWER(TRIM(primer_agente_asignado)) AS es_primero,
-    LOWER(TRIM(asignado_a)) = LOWER(TRIM(ultimo_agente_asignado)) AS es_ultimo
+    -- Si el ticket solo tiene grupo y no agente, se toma a la última persona que lo tuvo.
+    LOWER(TRIM(IF(REGEXP_CONTAINS(LOWER(IFNULL(asignado_a, '')), r'^\\s*$|inmobiliaria|sin asignar|no asignado'),
+      ultimo_agente_asignado, asignado_a))) AS persona,
+    LOWER(TRIM(primer_agente_asignado)) AS primera_persona,
+    LOWER(TRIM(ultimo_agente_asignado)) AS ultima_persona
   FROM \`papyrus-master.sac_gold.mart_informacion_detallada_interacciones_global\`
   WHERE estado IN ('open', 'hold', 'closed', 'pending', 'resolved', 'solved')
     AND EXTRACT(YEAR FROM fecha_creacion) >= 2026
@@ -48,14 +51,14 @@ interacciones_unicas AS (
     CAST(fecha_creacion AS STRING) AS creado,
     CAST(CASE
       WHEN NOT es_inmobiliaria THEN primera_fecha_asignacion_guardian
-      WHEN es_primero AND primera_fecha_asignacion IS NOT NULL THEN primera_fecha_asignacion
-      WHEN es_ultimo AND ultima_fecha_asignacion IS NOT NULL THEN ultima_fecha_asignacion
+      WHEN persona = primera_persona AND primera_fecha_asignacion IS NOT NULL THEN primera_fecha_asignacion
+      WHEN persona = ultima_persona AND ultima_fecha_asignacion IS NOT NULL THEN ultima_fecha_asignacion
       ELSE COALESCE(primera_fecha_asignacion_guardian, primera_fecha_asignacion)
     END AS STRING) AS asignado,
     CASE
       WHEN NOT es_inmobiliaria THEN 'guardian'
-      WHEN es_primero AND primera_fecha_asignacion IS NOT NULL THEN 'primera'
-      WHEN es_ultimo AND ultima_fecha_asignacion IS NOT NULL THEN 'ultima'
+      WHEN persona = primera_persona AND primera_fecha_asignacion IS NOT NULL THEN 'primera'
+      WHEN persona = ultima_persona AND ultima_fecha_asignacion IS NOT NULL THEN 'ultima'
       ELSE 'estimada'
     END AS origen_asignado,
     CAST(fecha_solucion AS STRING) AS resuelto,

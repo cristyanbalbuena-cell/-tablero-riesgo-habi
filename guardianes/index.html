@@ -168,6 +168,10 @@ function clasificar(t){
   }
   t.toca=leToca(t);
   t.guardian=esPersona(t.asignado_a,t.toca);
+  // En el grupo Customer Inmobiliaria hay tickets sin agente: le cuentan a su guardián.
+  if(t.vista==='inmobiliaria'&&/inmobiliaria/.test(plano(t.equipo_solucion))&&(!plano(t.asignado_a)||/inmobiliaria|sin asignar|no asignado/.test(plano(t.asignado_a)))){
+    t.guardian=true;t.asignado_a='Customer Inmobiliaria (sin agente)';
+  }
 }
 // Calcula una sola vez los tiempos de cada ticket desde los dos inicios posibles.
 function preparar(t){
@@ -275,6 +279,9 @@ function pintar(){
   }
   if(inmo){
     avisos.push('Entran los tickets de Tuhabi México con «Inmobiliaria» en la infra, el área o el equipo.');
+    const otras=new Map();
+    todas.filter(t=>!t.guardian&&/inmobiliaria/.test(plano(t.equipo_solucion))).forEach(t=>otras.set(t.asignado_a,(otras.get(t.asignado_a)||0)+1));
+    if(otras.size)avisos.push(`Otras personas con tickets en el grupo Customer Inmobiliaria: ${[...otras].sort((a,b)=>b[1]-a[1]).slice(0,10).map(x=>`${x[0]} (${num(x[1])})`).join(', ')}.`);
     const de=o=>num(base.filter(t=>t.origen_asignado===o).length);
     if(reloj==='asignado')avisos.push(`Fecha de asignación, de ${num(base.length)} tickets desde enero: en ${de('primera')} fue la primera persona asignada, en ${de('ultima')} la última y en ${de('estimada')} es estimada.`);
   }
