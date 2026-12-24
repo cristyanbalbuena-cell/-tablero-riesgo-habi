@@ -19,8 +19,26 @@ function obtenerDatos() {
 // No se traen asunto ni resúmenes de IA: pueden tener datos personales y no se usan.
 // Quejas de todas las empresas y, solo de Brokers e Inmobiliaria México, también «Pregunta (dudas / solicitudes)».
 // Las fechas van como texto para conservar la hora solo cuando la columna la tiene.
+//
+// Inicio desde la asignación: BigQuery casi no llena primera_fecha_asignacion_guardian para
+// Inmobiliaria México. Ahí se busca cuándo le llegó a la persona que hoy tiene el ticket:
+//   primera  = fue la primera persona asignada;
+//   ultima   = fue la última persona asignada;
+//   estimada = no se pudo saber; se usa la fecha de guardián o la primera asignación.
 var CONSULTA = `
-WITH interacciones_unicas AS (
+WITH base AS (
+  SELECT *,
+    empresa = 'Tuhabi México' AND REGEXP_CONTAINS(
+      LOWER(CONCAT(IFNULL(infra, ''), ' ', IFNULL(area_responsable, ''), ' ', IFNULL(equipo_solucion, ''))),
+      r'inmobiliaria') AS es_inmobiliaria,
+    LOWER(TRIM(asignado_a)) = LOWER(TRIM(primer_agente_asignado)) AS es_primero,
+    LOWER(TRIM(asignado_a)) = LOWER(TRIM(ultimo_agente_asignado)) AS es_ultimo
+  FROM \`papyrus-master.sac_gold.mart_informacion_detallada_interacciones_global\`
+  WHERE estado IN ('open', 'hold', 'closed', 'pending', 'resolved', 'solved')
+    AND EXTRACT(YEAR FROM fecha_creacion) >= 2026
+    AND empresa IN ('Brokers Habi', 'Brokers Tuhabi', 'Habi Colombia', 'Tuhabi México')
+),
+interacciones_unicas AS (
   SELECT
     interaccion_id, nid, empresa, categoria, subcategoria, estado, motivo,
     asignado_a, infra, area_responsable, equipo_solucion,
@@ -28,23 +46,23 @@ WITH interacciones_unicas AS (
     REGEXP_CONTAINS(LOWER(CONCAT(IFNULL(categoria, ''), ' ', IFNULL(subcategoria, ''), ' ', IFNULL(asunto, ''))),
       r'derechos? de petici[oó]n') AS es_peticion,
     CAST(fecha_creacion AS STRING) AS creado,
-    -- La del guardián; primera_fecha_asignacion es la de cualquier agente.
-    CAST(primera_fecha_asignacion_guardian AS STRING) AS asignado,
+    CAST(CASE
+      WHEN NOT es_inmobiliaria THEN primera_fecha_asignacion_guardian
+      WHEN es_primero AND primera_fecha_asignacion IS NOT NULL THEN primera_fecha_asignacion
+      WHEN es_ultimo AND ultima_fecha_asignacion IS NOT NULL THEN ultima_fecha_asignacion
+      ELSE COALESCE(primera_fecha_asignacion_guardian, primera_fecha_asignacion)
+    END AS STRING) AS asignado,
+    CASE
+      WHEN NOT es_inmobiliaria THEN 'guardian'
+      WHEN es_primero AND primera_fecha_asignacion IS NOT NULL THEN 'primera'
+      WHEN es_ultimo AND ultima_fecha_asignacion IS NOT NULL THEN 'ultima'
+      ELSE 'estimada'
+    END AS origen_asignado,
     CAST(fecha_solucion AS STRING) AS resuelto,
     ROW_NUMBER() OVER (PARTITION BY interaccion_id ORDER BY fecha_creacion DESC) AS fila
-  FROM \`papyrus-master.sac_gold.mart_informacion_detallada_interacciones_global\`
-  WHERE estado IN ('open', 'hold', 'closed', 'pending', 'resolved', 'solved')
-    AND (
-      motivo = 'Problema (queja / reclamo)'
-      OR (STARTS_WITH(motivo, 'Pregunta') AND (
-        empresa IN ('Brokers Habi', 'Brokers Tuhabi')
-        OR (empresa = 'Tuhabi México' AND REGEXP_CONTAINS(
-          LOWER(CONCAT(IFNULL(infra, ''), ' ', IFNULL(area_responsable, ''), ' ', IFNULL(equipo_solucion, ''), ' ', IFNULL(asignado_a, ''))),
-          r'inmobiliaria|margarita.*cer[oó]n'))
-      ))
-    )
-    AND EXTRACT(YEAR FROM fecha_creacion) >= 2026
-    AND empresa IN ('Brokers Habi', 'Brokers Tuhabi', 'Habi Colombia', 'Tuhabi México')
+  FROM base
+  WHERE motivo = 'Problema (queja / reclamo)'
+    OR (STARTS_WITH(motivo, 'Pregunta') AND (empresa IN ('Brokers Habi', 'Brokers Tuhabi') OR es_inmobiliaria))
 )
 SELECT * EXCEPT(fila) FROM interacciones_unicas WHERE fila = 1`;
 

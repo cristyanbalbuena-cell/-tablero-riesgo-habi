@@ -159,7 +159,7 @@ function clasificar(t){
   const e=EMPRESAS[t.empresa],i=plano(t.infra),inmo=/inmobiliaria/.test(plano([t.infra,t.area_responsable,t.equipo_solucion].join(' ')));
   t.vista=e.vista;
   if(e.vista==='habi'){
-    if(e.pais==='MX'&&(inmo||esPersona(t.asignado_a,GUARDIANES.inmobiliaria)))t.vista='inmobiliaria';
+    if(e.pais==='MX'&&inmo)t.vista='inmobiliaria';
     else if(t.tipo==='duda')t.vista='otra'; // Habi y Tuhabi solo mide problemas.
     // Inmobiliaria Colombia es infra Sellers.
     t.inf=/seller/.test(i)?'sellers':/buyer/.test(i)?'buyers':inmo?'sellers':null;
@@ -273,7 +273,11 @@ function pintar(){
     if(sinInfra.length)avisos.push(`Infra sin reconocer: ${lista(sinInfra,'infra')}.`);
     if(sinNivel.length)avisos.push(`Categorías sin nivel: ${lista(sinNivel,'categoria')}.`);
   }
-  if(inmo)avisos.push('Entran los tickets de Tuhabi México con «Inmobiliaria» en la infra, el área o el equipo, y los asignados a Margarita Cerón.');
+  if(inmo){
+    avisos.push('Entran los tickets de Tuhabi México con «Inmobiliaria» en la infra, el área o el equipo.');
+    const de=o=>num(base.filter(t=>t.origen_asignado===o).length);
+    if(reloj==='asignado')avisos.push(`Fecha de asignación, de ${num(base.length)} tickets desde enero: en ${de('primera')} fue la primera persona asignada, en ${de('ultima')} la última y en ${de('estimada')} es estimada.`);
+  }
   // Un nombre que no aparece nunca suele ser un nombre escrito distinto en Zendesk.
   const vis=T.filter(t=>t.vista===VISTA);
   const ausentes=[...new Set(vis.map(t=>t.toca).filter(Boolean))].filter(n=>!vis.some(t=>t.guardian&&t.toca===n));
