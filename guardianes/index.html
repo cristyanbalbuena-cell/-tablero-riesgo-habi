@@ -86,12 +86,12 @@ const EMPRESAS={
 // reloj null = lo elige el usuario; modo = unidad con la que abre; tramos = columnas por guardián.
 const VISTAS={
   brokers:{todas:'Brokers (ambos países)',reloj:'creado',modo:'hab',tramos:[24,48,72],limite:72},
-  inmobiliaria:{todas:'Tuhabi México',reloj:null,modo:'hab',tramos:[24,48,72],limite:72,cohorte:true},
+  inmobiliaria:{todas:'Tuhabi México',reloj:null,modo:'cal',tramos:[24,48,72],limite:72,cohorte:true},
   habi:{cohorte:true,todas:'Habi y Tuhabi',reloj:null,modo:'cal',tramos:[24,48,72,168],limite:168},
 };
 // Brokers: metas en horas hábiles, iguales en ambos países.
 const TRAMOS=[{h:24,meta:75},{h:48,meta:90},{h:72,meta:100}];
-// Inmobiliaria México: metas en horas hábiles, desde la asignación al guardián.
+// Inmobiliaria México: metas en horas calendario, desde la asignación al guardián.
 const TRAMOS_INMO=[{h:24,meta:80},{h:72,meta:100}];
 // Habi y Tuhabi: metas en horas calendario, desde la asignación. meta null = falta definirla.
 const N2=[{h:168,meta:80}],N1_BUYERS=[{h:24,meta:65},{h:72,meta:80},{h:168,meta:90}];
@@ -238,9 +238,9 @@ function pintar(){
     }
     $('tMetas').innerHTML=tabla([['Empresa'],['Infra'],['Nivel'],['Tickets',1],['Plazo'],['Meta',1],['Cumplimiento',1],['Resultado']],filas);
   }else{
-    $('nMetas').textContent='Tickets resueltos dentro de cada plazo. La meta oficial es en horas hábiles; las horas calendario son solo referencia.'+(inmo?' Los que siguen abiertos cuentan como no cumplidos. La meta se mide desde la asignación al guardián'+(reloj==='creado'?'; ahora ves el tiempo desde la creación.':'.'):'');
-    $('tMetas').innerHTML=tabla([['Equipo'],['Plazo'],['Meta',1],['En horas hábiles',1],['Resultado'],['En horas calendario',1]],
-      empresas.flatMap(e=>{const l=res.filter(t=>t.empresa===e);return (inmo?TRAMOS_INMO:TRAMOS).map(m=>{const p=pct(l,'hab',m.h);return[inmo?'Inmobiliaria México':EMPRESAS[e].nombre,m.h+' h',m.meta+'%',pctTxt(p),resultado(p,m.meta),pctTxt(pct(l,'cal',m.h))]})}));
+    $('nMetas').textContent=`Tickets resueltos dentro de cada plazo. La meta se mide en horas ${inmo?'calendario; las horas hábiles':'hábiles; las horas calendario'} son solo referencia.`+(inmo?' Los que siguen abiertos cuentan como no cumplidos. La meta se mide desde la asignación al guardián'+(reloj==='creado'?'; ahora ves el tiempo desde la creación.':'.'):'');
+    $('tMetas').innerHTML=tabla([['Equipo'],['Plazo'],['Meta',1],[inmo?'En horas calendario':'En horas hábiles',1],['Resultado'],[inmo?'En horas hábiles':'En horas calendario',1]],
+      empresas.flatMap(e=>{const l=res.filter(t=>t.empresa===e);return (inmo?TRAMOS_INMO:TRAMOS).map(m=>{const p=pct(l,inmo?'cal':'hab',m.h);return[inmo?'Inmobiliaria México':EMPRESAS[e].nombre,m.h+' h',m.meta+'%',pctTxt(p),resultado(p,m.meta),pctTxt(pct(l,inmo?'hab':'cal',m.h))]})}));
   }
 
   const lunes=hoy-((new Date(hoy).getUTCDay()+6)%7)*DIA;
