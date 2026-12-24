@@ -16,7 +16,7 @@ header{margin-bottom:14px}
 .logos{display:flex;align-items:center;gap:10px;height:48px;padding:0 12px;border-radius:12px;background:linear-gradient(180deg,#A45BFB,#6A06FA)}
 .logos img{height:30px;display:block}.logos i{width:1px;height:22px;background:rgba(255,255,255,.45)}
 .ceja{color:var(--violet);font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
-.tabs{display:flex;gap:24px;margin-bottom:16px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px 24px;margin-bottom:16px}
 .tabs button{font:600 14px 'Montserrat',sans-serif;color:var(--dim);background:none;border:0;border-bottom:3px solid transparent;padding:6px 0;cursor:pointer}
 .tabs button[aria-pressed=true]{color:var(--violet);border-color:var(--violet)}
 .filtros{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-bottom:16px;margin-bottom:22px;border-bottom:1px solid var(--border)}
@@ -50,7 +50,7 @@ summary{cursor:pointer;font-size:12px;color:var(--dim);margin-top:10px}
 <p class="sub">Tiempos de resolución de tickets en Zendesk <span id="act"></span></p></header>
 <div id="aviso" role="status">Cargando datos…</div>
 <main id="app" hidden>
-  <div class="tabs" role="group" aria-label="Tablero"><button type="button" data-v="brokers" aria-pressed="true">Brokers</button><button type="button" data-v="habi" aria-pressed="false">Habi y Tuhabi</button></div>
+  <div class="tabs" role="group" aria-label="Tablero"><button type="button" data-v="brokers" aria-pressed="true">Brokers</button><button type="button" data-v="habi" aria-pressed="false">Habi y Tuhabi</button><button type="button" data-v="inmobiliaria" aria-pressed="false">Inmobiliaria México</button></div>
   <div class="filtros">
     <div class="seg" role="group" aria-label="Periodo"><button type="button" data-p="28" aria-pressed="false">Últimos 28 días</button><button type="button" data-p="90" aria-pressed="true">Últimos 90 días</button><button type="button" data-p="0" aria-pressed="false">Desde enero 2026</button></div>
     <select id="mes" aria-label="Mes"></select>
@@ -86,10 +86,13 @@ const EMPRESAS={
 // reloj null = lo elige el usuario; modo = unidad con la que abre; tramos = columnas por guardián.
 const VISTAS={
   brokers:{todas:'Brokers (ambos países)',reloj:'creado',modo:'hab',tramos:[24,48,72],limite:72},
-  habi:{todas:'Habi y Tuhabi',reloj:null,modo:'cal',tramos:[24,48,72,168],limite:168},
+  inmobiliaria:{todas:'Tuhabi México',reloj:null,modo:'hab',tramos:[24,48,72],limite:72,cohorte:true},
+  habi:{cohorte:true,todas:'Habi y Tuhabi',reloj:null,modo:'cal',tramos:[24,48,72,168],limite:168},
 };
 // Brokers: metas en horas hábiles, iguales en ambos países.
 const TRAMOS=[{h:24,meta:75},{h:48,meta:90},{h:72,meta:100}];
+// Inmobiliaria México: metas en horas hábiles, desde la asignación al guardián.
+const TRAMOS_INMO=[{h:24,meta:80},{h:72,meta:100}];
 // Habi y Tuhabi: metas en horas calendario, desde la asignación. meta null = falta definirla.
 const N2=[{h:168,meta:80}],N1_BUYERS=[{h:24,meta:65},{h:72,meta:80},{h:168,meta:90}];
 const METAS_HABI={
@@ -106,11 +109,12 @@ const NIVELES={
            2:['arreglos de calidad','adeudos de pago','solicitud de devolucion','otros']},
 };
 // Se comparan con asignado_a sin importar acentos, mayúsculas ni segundos nombres.
-const GUARDIANES={brokersMX:'Jesús Hernández',brokersCO:'Diana Pinilla',sellers:'Cristyan Rivera',buyersMX:'Jesús Hernández',buyersCO:'Cristyan Rivera',buyersCOentregas:'Elbis Quinto'};
-// A quién le toca el ticket. Inmobiliaria México no pasa por aquí: va en otro tablero.
+const GUARDIANES={brokersMX:'Jesús Hernández',brokersCO:'Diana Pinilla',sellers:'Cristyan Rivera',buyersMX:'Jesús Hernández',buyersCO:'Cristyan Rivera',buyersCOentregas:'Elbis Quinto',inmobiliaria:'Margarita Cerón'};
+// A quién le toca el ticket.
 function leToca(t){
   const e=EMPRESAS[t.empresa];
   if(e.vista==='brokers')return GUARDIANES['brokers'+e.pais];
+  if(t.vista==='inmobiliaria')return GUARDIANES.inmobiliaria;
   if(t.inf==='sellers')return GUARDIANES.sellers;
   if(t.inf!=='buyers')return null;
   if(e.pais==='MX')return GUARDIANES.buyersMX;
@@ -155,7 +159,8 @@ function clasificar(t){
   const e=EMPRESAS[t.empresa],i=plano(t.infra),inmo=/inmobiliaria/.test(plano([t.infra,t.area_responsable,t.equipo_solucion].join(' ')));
   t.vista=e.vista;
   if(e.vista==='habi'){
-    if(inmo&&e.pais==='MX')t.vista='inmobiliaria';
+    if(e.pais==='MX'&&(inmo||esPersona(t.asignado_a,GUARDIANES.inmobiliaria)))t.vista='inmobiliaria';
+    else if(t.tipo==='duda')t.vista='otra'; // Habi y Tuhabi solo mide problemas.
     // Inmobiliaria Colombia es infra Sellers.
     t.inf=/seller/.test(i)?'sellers':/buyer/.test(i)?'buyers':inmo?'sellers':null;
     const c=plano(t.categoria),n=NIVELES[t.inf];
@@ -167,7 +172,7 @@ function clasificar(t){
 // Calcula una sola vez los tiempos de cada ticket desde los dos inicios posibles.
 function preparar(t){
   const e=EMPRESAS[t.empresa];
-  clasificar(t);t.tipo=/^pregunta/i.test(t.motivo||'')?'duda':'queja';
+  t.tipo=/^pregunta/i.test(t.motivo||'')?'duda':'queja';clasificar(t);
   t.cerrada=CERRADO.includes(t.estado);
   const fin=t.cerrada?ms(t.resuelto,e.utc):Date.now()+e.utc*HORA;
   t.fin=dia0(fin);t.r={};
@@ -203,18 +208,18 @@ const fechaHora=m=>new Date(m).toLocaleString('es-MX',{day:'numeric',month:'shor
 function pintar(){
   const f=id=>$(id).value,k=f('modo'),solo=f('quien')==='guardianes',emp=f('empresa'),h=new Date(),hoy=Date.UTC(h.getFullYear(),h.getMonth(),h.getDate());
   const u=k==='hab'?'hábiles':'calendario';
-  const V=VISTAS[VISTA],habi=VISTA==='habi',reloj=V.reloj||f('reloj'),g=f('quien');
+  const V=VISTAS[VISTA],habi=VISTA==='habi',inmo=VISTA==='inmobiliaria',coh=!!V.cohorte,reloj=V.reloj||f('reloj'),g=f('quien');
   const todas=T.filter(t=>t.vista===VISTA&&(!emp||t.empresa===emp)&&(!f('categoria')||t.categoria===f('categoria'))
-    &&(habi?(!f('infra')||t.inf===f('infra'))&&(!f('nivel')||t.nivel===+f('nivel')):!f('motivo')||t.tipo===f('motivo')));
-  // Brokers se agrupa por fecha de solución. Habi y Tuhabi, por la fecha en que empieza el tiempo
+    &&(!coh||!f('infra')||t.inf===f('infra'))&&(habi?!f('nivel')||t.nivel===+f('nivel'):!f('motivo')||t.tipo===f('motivo')));
+  // Brokers se agrupa por fecha de solución. Las demás, por la fecha en que empieza el tiempo
   // e incluyendo abiertos, igual que los reportes de Nivel 1 y Nivel 2.
-  todas.forEach(t=>{Object.assign(t,t.r[reloj]);t.ref=habi?dia0(t.ini):t.fin});
+  todas.forEach(t=>{Object.assign(t,t.r[reloj]);t.ref=coh?dia0(t.ini):t.fin});
   const base=solo?todas.filter(t=>t.guardian):g==='todos'?todas:todas.filter(t=>t.guardian&&t.toca===g),fuera=todas.filter(t=>!t.guardian).length;
-  const cerradas=base.filter(t=>t.cerrada),validas=(habi?base:cerradas).filter(t=>t.cal>=0),abiertas=base.filter(t=>!t.cerrada);
+  const cerradas=base.filter(t=>t.cerrada),validas=(coh?base:cerradas).filter(t=>t.cal>=0),abiertas=base.filter(t=>!t.cerrada);
   const mes=f('mes'),per=mes?0:+document.querySelector('.seg [aria-pressed=true]').dataset.p,res=mes?validas.filter(t=>new Date(t.ref).toISOString().slice(0,7)===mes):per?validas.filter(t=>t.ref>hoy-per*DIA):validas,listos=res.filter(t=>t.cerrada),v=listos.map(t=>t[k]);
-  $('kpis').innerHTML=[...(habi?[[num(res.length),reloj==='creado'?'Tickets creados en el periodo':'Tickets asignados al guardián en el periodo']]:[]),[num(listos.length),habi?'De esos, ya resueltos':'Tickets resueltos'],[dur(cuantil(v,.5)),`Tiempo mediano, en horas ${u}`],[dur(cuantil(v,.9)),`9 de cada 10 se resuelven en estas horas ${u} o menos`],[num(abiertas.length),'Abiertos hoy'],[num(abiertas.filter(t=>t[k]>V.limite).length),`Abiertos con más de ${habi&&k==='cal'?'1 semana':V.limite+' h '+u}`]].map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
+  $('kpis').innerHTML=[...(coh?[[num(res.length),reloj==='creado'?'Tickets creados en el periodo':'Tickets asignados al guardián en el periodo']]:[]),[num(listos.length),coh?'De esos, ya resueltos':'Tickets resueltos'],[dur(cuantil(v,.5)),`Tiempo mediano, en horas ${u}`],[dur(cuantil(v,.9)),`9 de cada 10 se resuelven en estas horas ${u} o menos`],[num(abiertas.length),'Abiertos hoy'],[num(abiertas.filter(t=>t[k]>V.limite).length),`Abiertos con más de ${habi&&k==='cal'?'1 semana':V.limite+' h '+u}`]].map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
 
-  const empresas=Object.keys(EMPRESAS).filter(e=>EMPRESAS[e].vista===VISTA&&(!emp||e===emp));
+  const empresas=Object.keys(EMPRESAS).filter(e=>(inmo?e==='Tuhabi México':EMPRESAS[e].vista===VISTA)&&(!emp||e===emp));
   if(habi){
     $('nMetas').textContent='Tickets resueltos dentro de cada plazo, en horas calendario. Los que siguen abiertos cuentan como no cumplidos. La meta se mide desde la asignación al guardián'+(reloj==='creado'?'; ahora ves el tiempo desde la creación, solo como referencia.':'.');
     const filas=[];
@@ -233,15 +238,15 @@ function pintar(){
     }
     $('tMetas').innerHTML=tabla([['Empresa'],['Infra'],['Nivel'],['Tickets',1],['Plazo'],['Meta',1],['Cumplimiento',1],['Resultado']],filas);
   }else{
-    $('nMetas').textContent='Tickets resueltos dentro de cada plazo. La meta oficial es en horas hábiles; las horas calendario son solo referencia.';
+    $('nMetas').textContent='Tickets resueltos dentro de cada plazo. La meta oficial es en horas hábiles; las horas calendario son solo referencia.'+(inmo?' Los que siguen abiertos cuentan como no cumplidos. La meta se mide desde la asignación al guardián'+(reloj==='creado'?'; ahora ves el tiempo desde la creación.':'.'):'');
     $('tMetas').innerHTML=tabla([['Equipo'],['Plazo'],['Meta',1],['En horas hábiles',1],['Resultado'],['En horas calendario',1]],
-      empresas.flatMap(e=>{const l=res.filter(t=>t.empresa===e);return TRAMOS.map(m=>{const p=pct(l,'hab',m.h);return[EMPRESAS[e].nombre,m.h+' h',m.meta+'%',pctTxt(p),resultado(p,m.meta),pctTxt(pct(l,'cal',m.h))]})}));
+      empresas.flatMap(e=>{const l=res.filter(t=>t.empresa===e);return (inmo?TRAMOS_INMO:TRAMOS).map(m=>{const p=pct(l,'hab',m.h);return[inmo?'Inmobiliaria México':EMPRESAS[e].nombre,m.h+' h',m.meta+'%',pctTxt(p),resultado(p,m.meta),pctTxt(pct(l,'cal',m.h))]})}));
   }
 
   const lunes=hoy-((new Date(hoy).getUTCDay()+6)%7)*DIA;
   const sem=Array.from({length:12},(_,i)=>{const a=lunes-(11-i)*7*DIA,w=validas.filter(t=>t.cerrada&&t.ref>=a&&t.ref<a+7*DIA).map(t=>t[k]);return{a,n:w.length,m:cuantil(w,.5)}});
   grafica(sem);
-  $('uSem').textContent=u;$('uRef').textContent=!habi?'resueltos':(reloj==='creado'?'creados':'asignados')+' (y ya resueltos)';
+  $('uSem').textContent=u;$('uRef').textContent=!coh?'resueltos':(reloj==='creado'?'creados':'asignados')+' (y ya resueltos)';
   $('tSemanas').innerHTML=tabla([['Semana del'],['Resueltos',1],['Mediana',1]],sem.map(s=>[fecha(s.a),num(s.n),dur(s.m)]));
 
   const quien=g!=='todos'?'Guardián':'Asignado a';
@@ -249,25 +254,26 @@ function pintar(){
   const grupos=new Map(),toma=t=>{const n=t.asignado_a||'Sin asignar';if(!grupos.has(n))grupos.set(n,{n,r:[],ab:0});return grupos.get(n)};
   res.forEach(t=>toma(t).r.push(t));abiertas.forEach(t=>toma(t).ab++);
   const filas=[...grupos.values()].map(x=>({...x,m:cuantil(x.r.filter(t=>t.cerrada).map(t=>t[k]),.5)})).sort((a,b)=>(isNaN(b.m)?-1:b.m)-(isNaN(a.m)?-1:a.m));
-  $('tGuardianes').innerHTML=tabla([[quien],[habi?'Tickets':'Resueltos',1],['Mediana',1],...V.tramos.map(h=>['En '+plazo(h),1]),['Abiertos',1]],filas.map(x=>[x.n,num(x.r.length),dur(x.m),...V.tramos.map(p=>pctTxt(pct(x.r,k,p))),num(x.ab)]));
+  $('tGuardianes').innerHTML=tabla([[quien],[coh?'Tickets':'Resueltos',1],['Mediana',1],...V.tramos.map(h=>['En '+plazo(h),1]),['Abiertos',1]],filas.map(x=>[x.n,num(x.r.length),dur(x.m),...V.tramos.map(p=>pctTxt(pct(x.r,k,p))),num(x.ab)]));
 
   const viejas=abiertas.filter(t=>t[k]>=0).sort((a,b)=>b[k]-a[k]).slice(0,20);
   $('tAbiertas').innerHTML=tabla([['Ticket'],...(habi?[['Infra'],['Nivel']]:[['Motivo']]),['NID'],['Empresa'],['Categoría'],['Estado'],[quien],['Cuenta desde'],[`Horas ${u}`,1]],viejas.map(t=>[t.interaccion_id,...(habi?[({sellers:'Sellers',buyers:'Buyers'})[t.inf]||'—',t.nivel||'—']:[t.tipo==='duda'?'Duda':'Queja']),t.nid,EMPRESAS[t.empresa].nombre,t.categoria,({open:'Abierto',hold:'En espera',pending:'Pendiente'})[t.estado]||t.estado,t.asignado_a||'Sin asignar',fechaHora(t.ini),num(t[k])]));
 
   const sin=cerradas.filter(t=>isNaN(t.cal)).length,neg=cerradas.filter(t=>t.cal<0).length,sinA=abiertas.filter(t=>isNaN(t.cal)).length;
-  const avisos=[`El tiempo corre desde la ${reloj==='creado'?'creación':'primera asignación al guardián'} hasta la solución. El periodo se toma por la fecha de ${!habi?'solución':reloj==='creado'?'creación':'asignación al guardián'}.`,`Horas hábiles: lunes a sábado de ${HORARIO.de}:00 a ${HORARIO.a}:00, hora de cada país, sin festivos.`];
+  const avisos=[`El tiempo corre desde la ${reloj==='creado'?'creación':'primera asignación al guardián'} hasta la solución. El periodo se toma por la fecha de ${!coh?'solución':reloj==='creado'?'creación':'asignación al guardián'}.`,`Horas hábiles: lunes a sábado de ${HORARIO.de}:00 a ${HORARIO.a}:00, hora de cada país, sin festivos.`];
   if(habi)avisos.push('Nivel 3 se mide en días hábiles de lunes a viernes, contados desde el día siguiente.');
   if(fuera)avisos.push(`${num(fuera)} tickets de esta selección no están asignados al guardián que les toca${g==='todos'?'':' y no se cuentan'}.`);
   if(todas.some(t=>t.dia))avisos.push('Alguna fecha llega sin hora: esos tiempos se cuentan en días completos y el cumplimiento es aproximado.');
   avisos.push(`Fuera del cálculo: ${num(sin)} cerrados sin alguna fecha, ${num(neg)} con solución anterior al inicio y ${num(sinA)} abiertos sin fecha de inicio.`);
   if(habi){
     const inm=T.filter(t=>t.vista==='inmobiliaria').length;
-    if(inm)avisos.push(`${num(inm)} tickets de Inmobiliaria México no se muestran aquí: van en su propio tablero.`);
+    if(inm)avisos.push(`${num(inm)} tickets de Inmobiliaria México no se muestran aquí: van en la pestaña «Inmobiliaria México».`);
     const lista=(l,c)=>{const m=new Map();l.forEach(t=>{const n=t[c]||'(vacío)';m.set(n,(m.get(n)||0)+1)});return[...m].sort((a,b)=>b[1]-a[1]).slice(0,8).map(x=>`${x[0]} (${num(x[1])})`).join(', ')};
     const sinInfra=todas.filter(t=>!t.inf),sinNivel=todas.filter(t=>t.inf&&!t.nivel);
     if(sinInfra.length)avisos.push(`Infra sin reconocer: ${lista(sinInfra,'infra')}.`);
     if(sinNivel.length)avisos.push(`Categorías sin nivel: ${lista(sinNivel,'categoria')}.`);
   }
+  if(inmo)avisos.push('Entran los tickets de Tuhabi México con «Inmobiliaria» en la infra, el área o el equipo, y los asignados a Margarita Cerón.');
   // Un nombre que no aparece nunca suele ser un nombre escrito distinto en Zendesk.
   const vis=T.filter(t=>t.vista===VISTA);
   const ausentes=[...new Set(vis.map(t=>t.toca).filter(Boolean))].filter(n=>!vis.some(t=>t.guardian&&t.toca===n));
@@ -282,7 +288,8 @@ function abrirVista(v){
   const mios=T.filter(t=>t.vista===v),nombres=habi?[...new Set([GUARDIANES.sellers,GUARDIANES.buyersMX,GUARDIANES.buyersCOentregas])]:[];
   $('quien').innerHTML='<option value="guardianes">Solo guardianes</option>'+nombres.map(n=>`<option>${esc(n)}</option>`).join('')+'<option value="todos">Todas las personas</option>';
   $('categoria').innerHTML='<option value="">Todas las categorías</option>'+[...new Set(mios.map(t=>t.categoria).filter(Boolean))].sort().map(c=>`<option>${esc(c)}</option>`).join('');
-  ['infra','nivel','reloj'].forEach(i=>{$(i).hidden=!habi;$(i).selectedIndex=0});
+  $('empresa').hidden=v==='inmobiliaria';
+  ['infra','nivel','reloj'].forEach(i=>{$(i).hidden=i==='nivel'?!habi:!V.cohorte;$(i).selectedIndex=0});
   $('motivo').hidden=habi;$('motivo').value='';$('modo').value=V.modo;
   pintar();
 }
@@ -329,15 +336,15 @@ else if(new URLSearchParams(location.search).has('demo'))recibir(JSON.stringify(
 else $('aviso').textContent='Este tablero se abre desde su enlace de Apps Script, con tu cuenta de Habi.';
 
 function datosDemo(){
-  Object.assign(GUARDIANES,{brokersMX:'Guardián A',brokersCO:'Guardián B',sellers:'Guardián C',buyersMX:'Guardián A',buyersCO:'Guardián C',buyersCOentregas:'Guardián D'});
+  Object.assign(GUARDIANES,{brokersMX:'Guardián A',brokersCO:'Guardián B',sellers:'Guardián C',buyersMX:'Guardián A',buyersCO:'Guardián C',buyersCOentregas:'Guardián D',inmobiliaria:'Guardián E'});
   let s=7;const az=()=>(s=s*16807%2147483647)/2147483647,de=l=>l[Math.floor(az()*l.length)],h=Date.now(),txt=m=>new Date(m).toISOString().slice(0,19).replace('T',' ');
   return{actualizado:new Date().toISOString(),tickets:Array.from({length:900},(_,i)=>{
     const c=h-az()*200*DIA,a=c+az()*DIA,fin=a+(0.1+az()**3*14)*DIA,ok=fin<h&&az()>.06,empresa=de(Object.keys(EMPRESAS)),habi=EMPRESAS[empresa].vista==='habi',infra=de(['Sellers','Buyers']);
-    const t={interaccion_id:'DEMO-'+(1000+i),nid:'—',empresa,infra,motivo:!habi&&i%3?'Pregunta (dudas / solicitudes)':'Problema (queja / reclamo)',
+    const t={interaccion_id:'DEMO-'+(1000+i),nid:'—',empresa,infra,motivo:(!habi||empresa==='Tuhabi México')&&i%3?'Pregunta (dudas / solicitudes)':'Problema (queja / reclamo)',
       area_responsable:infra==='Buyers'?de(['Trámites Buyers','Property','Entregas y Postventa']):de(['Trámites Sellers','Trámites Inmobiliaria']),
       categoria:habi?de(infra==='Buyers'?['Falta de respuesta','Mal trato al cliente','Arreglos de calidad','Adeudos de pagos']:['Falta de respuesta','Cambio de titular','Pendiente pago','Otros']):de(['Pagos','Documentación','Comunicación']),
       es_peticion:String(empresa==='Habi Colombia'&&az()>.93),estado:ok?'closed':de(['open','pending','hold']),creado:txt(c),asignado:txt(a),resuelto:ok?txt(fin):null};
-    clasificar(t);t.asignado_a=az()>.15&&t.toca||'Otra persona';return t})};
+    t.tipo=/^P.*dudas/.test(t.motivo)?'duda':'queja';clasificar(t);t.asignado_a=az()>.15&&t.toca||'Otra persona';return t})};
 }
 </script>
 </body>

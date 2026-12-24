@@ -17,7 +17,7 @@ function obtenerDatos() {
 }
 
 // No se traen asunto ni resúmenes de IA: pueden tener datos personales y no se usan.
-// Quejas de todas las empresas y, solo de Brokers, también «Pregunta (dudas / solicitudes)».
+// Quejas de todas las empresas y, solo de Brokers e Inmobiliaria México, también «Pregunta (dudas / solicitudes)».
 // Las fechas van como texto para conservar la hora solo cuando la columna la tiene.
 var CONSULTA = `
 WITH interacciones_unicas AS (
@@ -36,7 +36,12 @@ WITH interacciones_unicas AS (
   WHERE estado IN ('open', 'hold', 'closed', 'pending', 'resolved', 'solved')
     AND (
       motivo = 'Problema (queja / reclamo)'
-      OR (STARTS_WITH(motivo, 'Pregunta') AND empresa IN ('Brokers Habi', 'Brokers Tuhabi'))
+      OR (STARTS_WITH(motivo, 'Pregunta') AND (
+        empresa IN ('Brokers Habi', 'Brokers Tuhabi')
+        OR (empresa = 'Tuhabi México' AND REGEXP_CONTAINS(
+          LOWER(CONCAT(IFNULL(infra, ''), ' ', IFNULL(area_responsable, ''), ' ', IFNULL(equipo_solucion, ''), ' ', IFNULL(asignado_a, ''))),
+          r'inmobiliaria|margarita.*cer[oó]n'))
+      ))
     )
     AND EXTRACT(YEAR FROM fecha_creacion) >= 2026
     AND empresa IN ('Brokers Habi', 'Brokers Tuhabi', 'Habi Colombia', 'Tuhabi México')

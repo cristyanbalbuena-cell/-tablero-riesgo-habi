@@ -12,8 +12,9 @@ y este se limita a cuentas del mismo dominio de quien lo publica.
 ## Reglas (al inicio del `<script>` de `index.html`)
 - **Brokers:** dudas y quejas, desde la creación, metas en horas hábiles (`TRAMOS`).
 - **Habi y Tuhabi:** solo quejas, desde la primera asignación al guardián (`primera_fecha_asignacion_guardian`), metas en horas calendario (`METAS_HABI`). El filtro permite verlo desde la creación. El periodo se agrupa por la fecha de inicio e incluye los abiertos, como los reportes de Nivel 1 y 2.
+- **Inmobiliaria México:** dudas y quejas, desde la asignación al guardián, metas en horas hábiles (`TRAMOS_INMO`).
 - `NIVELES`: qué categorías son nivel 1 y 2 en cada infra. Nivel 3 son los derechos de petición de Colombia: 8 días hábiles.
-- `leToca`: a qué guardián le corresponde cada ticket. Inmobiliaria México queda fuera: irá en su propio tablero.
+- `leToca`: a qué guardián le corresponde cada ticket.
 - `HORARIO`: lunes a sábado de 9:00 a 18:00, hora de cada país. 24 h hábiles son 2 días hábiles y 6 horas.
 - `GUARDIANES`: los nombres, comparados con `asignado_a`.
 - `FESTIVOS`: festivos de México y Colombia de 2026 y 2027. **Agregar 2028 antes de que empiece.**
