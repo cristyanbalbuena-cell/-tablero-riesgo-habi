@@ -28,7 +28,8 @@ WITH interacciones_unicas AS (
     REGEXP_CONTAINS(LOWER(CONCAT(IFNULL(categoria, ''), ' ', IFNULL(subcategoria, ''), ' ', IFNULL(asunto, ''))),
       r'derechos? de petici[oó]n') AS es_peticion,
     CAST(fecha_creacion AS STRING) AS creado,
-    CAST(primera_fecha_asignacion AS STRING) AS asignado,
+    -- La del guardián; primera_fecha_asignacion es la de cualquier agente.
+    CAST(primera_fecha_asignacion_guardian AS STRING) AS asignado,
     CAST(fecha_solucion AS STRING) AS resuelto,
     ROW_NUMBER() OVER (PARTITION BY interaccion_id ORDER BY fecha_creacion DESC) AS fila
   FROM \`papyrus-master.sac_gold.mart_informacion_detallada_interacciones_global\`
